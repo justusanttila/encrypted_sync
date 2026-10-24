@@ -5,10 +5,10 @@ import '../cloud/cloud_services.dart';
 import '../cloud/cloud_types.dart';
 import '../crypto/approval_code.dart';
 import '../crypto/crypto_failure.dart';
-import '../crypto/key_vault.dart';
 import '../crypto/keyring.dart';
 import '../crypto/relay_key.dart';
 import '../crypto/sealing.dart';
+import '../crypto/vault.dart';
 
 /// The app's side of pairing a relay: the relays asking, comparing codes
 /// with one, and giving it the app's relay key once the user saw the same
