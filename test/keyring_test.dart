@@ -43,6 +43,34 @@ void main() {
       expect(again.fingerprint, first.fingerprint);
     });
 
+    test('each app keeps its own key in a keychain they share, and '
+        'slugger\'s slots keep their names', () async {
+      final vault = FakeKeyVault();
+      final slugger = device('alice', 'laptop', vault);
+      await slugger.load();
+      await slugger.setUp();
+      expect(vault.values.keys, everyElement(startsWith('slugger.')));
+      expect(vault.values, contains('slugger.account_key.alice'));
+
+      final other = Keyring(
+        keys: FakeKeyStore(FakeKeyServer(), 'alice'),
+        vault: vault,
+        accountId: 'alice',
+        deviceId: 'laptop',
+        app: 'chapterai',
+      );
+      expect(await other.load(), AccountKeyState.needsSetUp);
+      await other.setUp();
+      expect(other.fingerprint, isNot(slugger.fingerprint));
+      expect(vault.values, contains('chapterai.account_key.alice'));
+
+      await other.forget();
+      expect(vault.values.keys, everyElement(startsWith('slugger.')));
+      final again = device('alice', 'laptop', vault);
+      expect(await again.load(), AccountKeyState.unlocked);
+      expect(again.fingerprint, slugger.fingerprint);
+    });
+
     test('a key kept before a lost reply is the one set up again', () async {
       final vault = FakeKeyVault();
       final first = device('alice', 'laptop', vault);

@@ -31,12 +31,19 @@ class Keyring {
     required this.vault,
     required this.accountId,
     required this.deviceId,
+    this.app = 'slugger',
   });
 
   final CloudKeyStore keys;
   final KeyVault vault;
   final String accountId;
   final String deviceId;
+
+  /// The app whose keys these are, which names their keychain slots. Each
+  /// app has its own account key, and on desktops the apps can share one
+  /// keychain. Slugger's slots were named before there was a second app, and
+  /// keep their names.
+  final String app;
 
   AccountKeyPair? _account;
   final _projectKeys = <(String, int), Uint8List>{};
@@ -49,48 +56,48 @@ class Keyring {
   /// (see [isLegacy]).
   bool _legacy = false;
 
-  String get _accountSlot => 'slugger.account_key.$accountId';
-  String get _deviceSlot => 'slugger.device_key.$accountId';
-  String get _codeSlot => 'slugger.recovery_code.$accountId';
+  String get _accountSlot => '$app.account_key.$accountId';
+  String get _deviceSlot => '$app.device_key.$accountId';
+  String get _codeSlot => '$app.recovery_code.$accountId';
 
   /// The value this device committed to when asking for approval...
-  String get _nonceSlot => 'slugger.device_nonce.$accountId';
+  String get _nonceSlot => '$app.device_nonce.$accountId';
 
   /// ...and the approving device's value it was revealed for.
-  String get _offerSlot => 'slugger.device_offer.$accountId';
+  String get _offerSlot => '$app.device_offer.$accountId';
 
   /// ...and the account's public key as the cloud showed it then, which the
   /// code covers and the key taken must match.
-  String get _pinSlot => 'slugger.account_pin.$accountId';
+  String get _pinSlot => '$app.account_pin.$accountId';
 
   /// This device's own key, once unlocked: a device replacing the account
   /// key seals the new one to it.
-  String get _identitySlot => 'slugger.device_identity.$accountId';
+  String get _identitySlot => '$app.device_identity.$accountId';
 
   /// A new account key this device is replacing the old one with, until
   /// the cloud took it.
-  String get _nextSlot => 'slugger.account_key_next.$accountId';
+  String get _nextSlot => '$app.account_key_next.$accountId';
 
   /// Set once this device takes project keys only from their owner: on a
   /// device unlocked by this build, or once one from before moved its
   /// projects over (see [isLegacy]).
-  String get _sealedSlot => 'slugger.seal_v2.$accountId';
+  String get _sealedSlot => '$app.seal_v2.$accountId';
 
   /// The newest version of each project's key this device has opened, so a
   /// cloud that hides a newer one isn't believed.
-  String get _versionsSlot => 'slugger.project_versions.$accountId';
+  String get _versionsSlot => '$app.project_versions.$accountId';
 
   /// Members this account's device removed whose project still needs a new
   /// key without them.
-  String get _removalsSlot => 'slugger.removals.$accountId';
+  String get _removalsSlot => '$app.removals.$accountId';
 
   /// Members certified with an account key since replaced, to certify again
   /// with the new one.
-  String get _recertifySlot => 'slugger.recertify.$accountId';
+  String get _recertifySlot => '$app.recertify.$accountId';
 
   /// The account key of each person this device shares with, as it first
   /// saw it: a different one from the cloud isn't used until accepted.
-  String get _contactsSlot => 'slugger.contacts.$accountId';
+  String get _contactsSlot => '$app.contacts.$accountId';
 
   /// Whether the account key is here.
   bool get isUnlocked => _account != null;

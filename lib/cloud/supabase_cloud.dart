@@ -690,8 +690,6 @@ class SupabaseCloud
 
   ({String path, List<CommittedBatch> batches})? _archive;
 
-  static const _archives = 'archives';
-
   @override
   Future<void> setCheckpoint(
     String scriptId, {
@@ -892,8 +890,6 @@ class SupabaseCloud
         ]);
       });
 
-  static const _bucket = 'snapshots';
-
   static String _baselinePath(String scriptId, String snapshotId) =>
       '$scriptId/$snapshotId';
 
@@ -1048,6 +1044,14 @@ class SupabaseCloud
 
   /// This app's own tables and functions.
   SupabaseQuerySchema get _app => _client.schema(appSchema);
+
+  /// The Storage buckets of this app's baselines and archived logs. Slugger's
+  /// came first and have no prefix; every later app's are named after its
+  /// schema, so each app's cleanup sees only its own objects.
+  String get _bucket =>
+      appSchema == 'slugger' ? 'snapshots' : '${appSchema}_snapshots';
+  String get _archives =>
+      appSchema == 'slugger' ? 'archives' : '${appSchema}_archives';
 
   /// The functions of the shared account schema; every other function is
   /// the app's. Keys are each app's own, so their functions are the app's:

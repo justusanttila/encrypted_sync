@@ -28,9 +28,22 @@ const keysKeychain = FlutterSecureStorage(
 
 /// Where the app keeps its keys on this device: the account's and the
 /// assistant's alike, so that on macOS they share the one item.
-final KeyVault deviceVault = defaultTargetPlatform == TargetPlatform.macOS
+final KeyVault deviceVault = appVault('slugger');
+
+/// Where [app] keeps its keys on this device. On macOS its keys are one
+/// login keychain item named after it, so two apps never share an item.
+KeyVault appVault(String app) => defaultTargetPlatform == TargetPlatform.macOS
     ? BundledKeyVault(
-        bundle: SecureKeyVault(keysKeychain),
+        bundle: SecureKeyVault(
+          app == 'slugger'
+              ? keysKeychain
+              : FlutterSecureStorage(
+                  mOptions: MacOsOptions(
+                    accountName: app,
+                    usesDataProtectionKeychain: false,
+                  ),
+                ),
+        ),
         legacy: SecureKeyVault(),
       )
     : SecureKeyVault();
