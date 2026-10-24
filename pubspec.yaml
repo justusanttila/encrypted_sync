@@ -1,0 +1,25 @@
+name: encrypted_sync
+description: "End-to-end encrypted device sync over Supabase: accounts, device keys, recovery codes and the encrypted change log, shared by Anttila.dev apps."
+version: 0.1.0
+publish_to: 'none'
+
+environment:
+  sdk: ^3.12.1
+  flutter: '>=3.44.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Accounts, the change log and snapshots (lib/cloud/ only).
+  supabase_flutter: ^2.18.0
+  http: ^1.6.0
+  crypto: ^3.0.6
+  # X25519, XChaCha20-Poly1305, Argon2id (lib/crypto/).
+  cryptography: ^2.7.0
+  # The device keychain, for the account's keys.
+  flutter_secure_storage: ^10.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
