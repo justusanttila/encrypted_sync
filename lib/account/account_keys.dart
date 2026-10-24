@@ -113,6 +113,11 @@ class AccountKeys extends ChangeNotifier implements ContentKeys {
   String? get keptRecoveryCode => _keptCode;
   String? _keptCode;
 
+  /// The keyring, while this device is unlocked: for the app's relay
+  /// (`RelayAccess`), whose key comes from the account key.
+  Keyring? get unlockedKeyring =>
+      _state == AccountKeyState.unlocked ? _keyring : null;
+
   /// The security code of the account key, once unlocked.
   String? get securityCode => _keyring?.fingerprint;
 

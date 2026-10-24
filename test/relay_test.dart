@@ -5,6 +5,7 @@ import 'package:encrypted_sync/cloud/cloud_types.dart';
 import 'package:encrypted_sync/crypto/content_cipher.dart';
 import 'package:encrypted_sync/crypto/keyring.dart';
 import 'package:encrypted_sync/crypto/sealing.dart';
+import 'package:encrypted_sync/relay/relay_access.dart';
 import 'package:encrypted_sync/relay/relay_pairing.dart';
 import 'package:encrypted_sync/relay/relay_session.dart';
 import 'package:encrypted_sync/testing/fake_keys.dart';
@@ -398,6 +399,107 @@ void main() {
       expect(await client.exchange('box', {}).toList(), [
         {'text': 'done'},
       ]);
+    });
+  });
+
+  group('access', () {
+    /// A relay [deviceId] on slugger's channel, announcing [name] sealed
+    /// with [key].
+    Future<RelayServer> serving(
+      String deviceId,
+      String name,
+      List<int> key,
+    ) async {
+      final cloud = FakeRelayCloud(relays, 'alice');
+      await cloud.registerRelay(deviceId, DevicePlatform.linux);
+      final server = RelayServer(
+        await cloud.joinRelay('slugger', deviceId: deviceId),
+        Uint8List.fromList(key),
+        app: 'slugger',
+        accountId: 'alice',
+        deviceId: deviceId,
+        handler: (request) => Stream.value({'from': name}),
+      );
+      await server.announce({'name': name});
+      return server;
+    }
+
+    RelayAccess access(Keyring keyring) =>
+        RelayAccess(FakeRelayCloud(relays, 'alice'), keyring, app: 'slugger');
+
+    test('the preferred relay is picked while it is there', () async {
+      final keyring = await phone();
+      final key = await keyring.relayKey('slugger');
+      await serving('stale', 'Old laptop', ContentCipher.newKey());
+      await serving('box', 'Desktop', key);
+      final laptop = await serving('laptop', 'Laptop', key);
+      final relayAccess = access(keyring);
+
+      expect((await relayAccess.pick())!.info!['name'], 'Desktop');
+      expect(
+        (await relayAccess.pick(preferred: 'laptop'))!.info!['name'],
+        'Laptop',
+      );
+      expect(
+        (await relayAccess.pick(preferred: 'stale'))!.deviceId,
+        'box',
+        reason: 'a relay the app can not read is never picked',
+      );
+      final replies = (await relayAccess.client()).exchange('laptop', {});
+      expect(await replies.toList(), [
+        {'from': 'Laptop'},
+      ]);
+
+      await laptop.close();
+      await relays.channels[('alice', 'slugger')]!
+          .firstWhere((c) => c.deviceId == 'laptop')
+          .leave();
+      expect((await relayAccess.pick(preferred: 'laptop'))!.deviceId, 'box');
+      expect(
+        relays.channels[('alice', 'slugger')]!.where(
+          (c) => c.deviceId == 'phone',
+        ),
+        hasLength(1),
+        reason: 'the channel is joined once',
+      );
+      await relayAccess.close();
+      expect(
+        relays.channels[('alice', 'slugger')]!.where(
+          (c) => c.deviceId == 'phone',
+        ),
+        isEmpty,
+      );
+    });
+
+    test('no relay is picked when none is there', () async {
+      final relayAccess = access(await phone());
+      expect(await relayAccess.pick(), isNull);
+    });
+
+    test('a failed channel is joined again', () async {
+      final keyring = await phone();
+      await serving('box', 'Desktop', await keyring.relayKey('slugger'));
+      final relayAccess = access(keyring);
+      final first = await relayAccess.client();
+      await relays.channels[('alice', 'slugger')]!
+          .firstWhere((c) => c.deviceId == 'phone')
+          .leave();
+
+      final second = await relayAccess.client();
+      expect(second, isNot(same(first)));
+      expect(await second.exchange('box', {}).toList(), [
+        {'from': 'Desktop'},
+      ]);
+    });
+
+    test('a locked account key is said so', () async {
+      final keyring = Keyring(
+        keys: FakeKeyStore(keys, 'alice'),
+        vault: FakeKeyVault(),
+        accountId: 'alice',
+        deviceId: 'tablet',
+      );
+      await expectLater(access(keyring).client(), throwsStateError);
     });
   });
 }
