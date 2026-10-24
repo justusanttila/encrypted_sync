@@ -25,9 +25,15 @@ class SupabaseCloud
         CloudKeyStore,
         CloudProblemReports,
         LiveCollaborationTransport {
-  SupabaseCloud(this._client);
+  SupabaseCloud(this._client, {required this.appSchema});
 
   final SupabaseClient _client;
+
+  /// The database schema holding this app's tables and functions. What every
+  /// app shares (accounts, their keys, recovery and devices) is in
+  /// `identity`, so one Supabase project can serve several apps and an app
+  /// can later move to a project of its own.
+  final String appSchema;
 
   // ---- Auth -----------------------------------------------------------------
 
@@ -147,7 +153,7 @@ class SupabaseCloud
 
   @override
   Future<List<CloudProject>> projects() => _call(() async {
-    final rows = await _rows(_client.rpc('list_projects'));
+    final rows = await _rows(_app.rpc('list_projects'));
     return [
       for (final row in rows)
         CloudProject(
@@ -164,7 +170,7 @@ class SupabaseCloud
 
   @override
   Future<List<CloudScript>> scripts() => _call(() async {
-    final rows = await _rows(_client.rpc('list_scripts'));
+    final rows = await _rows(_app.rpc('list_scripts'));
     return [
       for (final row in rows)
         CloudScript(
@@ -225,7 +231,7 @@ class SupabaseCloud
   @override
   Future<List<CloudMember>> projectMembers(String id) => _call(() async {
     final rows = await _rows(
-      _client
+      _app
           .from('project_members')
           .select('user_id, role, certificate')
           .eq('project_id', id),
@@ -265,9 +271,7 @@ class SupabaseCloud
 
   @override
   Future<bool> hasProject(String id) => _call(() async {
-    final rows = await _rows(
-      _client.from('projects').select('id').eq('id', id),
-    );
+    final rows = await _rows(_app.from('projects').select('id').eq('id', id));
     return rows.isNotEmpty;
   });
 
@@ -278,11 +282,11 @@ class SupabaseCloud
     final me = _client.auth.currentUser?.id;
     if (me == null) throw const CloudAccessDenied('Not signed in');
     final keys = await _rows(
-      _client.from('account_keys').select('public_key').eq('user_id', me),
+      _identity.from('account_keys').select('public_key').eq('user_id', me),
     );
     if (keys.isEmpty) return null;
     final recovery = await _rows(
-      _client
+      _identity
           .from('account_recovery')
           .select('wrapped_key, confirmed_at')
           .eq('user_id', me),
@@ -309,7 +313,7 @@ class SupabaseCloud
   @override
   Future<String?> publicKeyOf(String userId) => _call(() async {
     final rows = await _rows(
-      _client.from('account_keys').select('public_key').eq('user_id', userId),
+      _identity.from('account_keys').select('public_key').eq('user_id', userId),
     );
     return rows.isEmpty ? null : rows.single['public_key'] as String;
   });
@@ -319,7 +323,7 @@ class SupabaseCloud
     String projectId,
   ) => _call(() async {
     final rows = await _rows(
-      _client.from('projects').select('owner_id').eq('id', projectId),
+      _app.from('projects').select('owner_id').eq('id', projectId),
     );
     if (rows.isEmpty) return null;
     final owner = rows.single['owner_id'] as String;
@@ -376,7 +380,7 @@ class SupabaseCloud
   @override
   Future<List<DeviceKeyRequest>> deviceKeyRequests() => _call(() async {
     final rows = await _rows(
-      _client
+      _identity
           .from('device_key_requests')
           .select(
             'device_id, device_public_key, device_name, requested_at, '
@@ -439,7 +443,7 @@ class SupabaseCloud
 
   @override
   Future<List<CloudDevice>> devices() => _call(() async {
-    final rows = await _rows(_client.rpc('my_devices'));
+    final rows = await _rows(_identity.rpc('my_devices'));
     return [
       for (final row in rows)
         if (DevicePlatform.parse(row['platform'] as String)
@@ -485,7 +489,7 @@ class SupabaseCloud
   Future<List<CloudProjectKey>> projectKeys(String projectId) =>
       _call(() async {
         final rows = await _rows(
-          _client
+          _app
               .from('project_keys')
               .select('version, user_id, sealed_key, rekey')
               .eq('project_id', projectId),
@@ -517,7 +521,7 @@ class SupabaseCloud
   @override
   Future<List<CloudScriptKey>> scriptKeys(String scriptId) => _call(() async {
     final rows = await _rows(
-      _client
+      _app
           .from('script_keys')
           .select('version, project_id, project_key_version, wrapped_key')
           .eq('script_id', scriptId),
@@ -566,7 +570,7 @@ class SupabaseCloud
   @override
   Future<List<CloudPeer>> peers(String scriptId) => _call(() async {
     final rows = await _rows(
-      _client
+      _app
           .from('script_peers')
           .select('peer_id, user_id, device_id, person_peer_id')
           .eq('script_id', scriptId),
@@ -613,7 +617,7 @@ class SupabaseCloud
     final List<Map<String, dynamic>> rows;
     try {
       rows = await _rows(
-        _client.rpc(
+        _app.rpc(
           'pull_batches',
           params: {'p_script': scriptId, 'p_after': after, 'p_limit': limit},
         ),
@@ -644,7 +648,7 @@ class SupabaseCloud
     int limit,
   ) async {
     final rows = await _rows(
-      _client.rpc(
+      _app.rpc(
         'list_archives',
         params: {'p_script': scriptId, 'p_after': after},
       ),
@@ -702,7 +706,7 @@ class SupabaseCloud
   @override
   Future<List<CloudCheckpoint>> checkpoints(String scriptId) => _call(() async {
     final rows = await _rows(
-      _client
+      _app
           .from('device_checkpoints')
           .select('device_id, user_id, position, last_active_at, scene_id')
           .eq('script_id', scriptId),
@@ -750,7 +754,7 @@ class SupabaseCloud
     Duration within = const Duration(minutes: 30),
   }) => _call(() async {
     final rows = await _rows(
-      _client.rpc(
+      _app.rpc(
         'recent_activity',
         params: {'p_minutes': within.inMinutes.clamp(1, 24 * 60)},
       ),
@@ -776,7 +780,7 @@ class SupabaseCloud
   @override
   Future<CloudBaseline?> currentBaseline(String scriptId) => _call(() async {
     final rows = await _rows(
-      _client.rpc('current_baseline', params: {'p_script': scriptId}),
+      _app.rpc('current_baseline', params: {'p_script': scriptId}),
     );
     if (rows.isEmpty) return null;
     final row = rows.single;
@@ -821,7 +825,7 @@ class SupabaseCloud
     } on StorageException catch (error) {
       if (error.statusCode != '409') rethrow;
     }
-    await _client.rpc<void>(
+    await _app.rpc<void>(
       reset ? 'reset_baseline' : 'register_baseline',
       params: {
         'p_script': scriptId,
@@ -859,7 +863,7 @@ class SupabaseCloud
     bool idle = false,
   }) => _call(() async {
     final rows = await _rows(
-      _client.rpc(
+      _app.rpc(
         'retire_history',
         params: {'p_script': scriptId, 'p_verified': verified, 'p_idle': idle},
       ),
@@ -871,7 +875,7 @@ class SupabaseCloud
   Future<void> removeBaseline(String scriptId, String snapshotId) =>
       _call(() async {
         await discardUpload(scriptId, snapshotId);
-        await _client.rpc<void>(
+        await _app.rpc<void>(
           'forget_baseline',
           params: {'p_script': scriptId, 'p_snapshot': snapshotId},
         );
@@ -910,8 +914,37 @@ class SupabaseCloud
 
   // ---- Plumbing -------------------------------------------------------------
 
-  Future<Object?> _rpc(String function, Map<String, Object?> params) =>
-      _call(() async => await _client.rpc(function, params: params));
+  Future<Object?> _rpc(String function, Map<String, Object?> params) => _call(
+    () async => await (_identityFunctions.contains(function) ? _identity : _app)
+        .rpc(function, params: params),
+  );
+
+  /// The account's tables and functions, shared by every app.
+  SupabaseQuerySchema get _identity => _client.schema('identity');
+
+  /// This app's own tables and functions.
+  SupabaseQuerySchema get _app => _client.schema(appSchema);
+
+  /// The functions of the shared account schema; every other function is
+  /// the app's.
+  static const _identityFunctions = {
+    'answer_device_key',
+    'clear_device_key',
+    'confirm_recovery',
+    'my_devices',
+    'my_display_name',
+    'offer_device_nonce',
+    'put_account_key',
+    'register_device',
+    'register_device_before_versions',
+    'remove_device',
+    'request_device_key',
+    'require_user',
+    'reveal_device_nonce',
+    'session_removed',
+    'set_display_name',
+    'user_id_for_email',
+  };
 
   static Future<List<Map<String, dynamic>>> _rows(Future<Object?> query) async {
     final result = await query;
