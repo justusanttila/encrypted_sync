@@ -11,12 +11,14 @@ import 'crypto_failure.dart';
 import 'key_vault.dart';
 import 'keyring_types.dart';
 import 'recovery_code.dart';
+import 'relay_key.dart';
 import 'sealing.dart';
 
 export 'keyring_types.dart';
 
 part 'keyring_devices.dart';
 part 'keyring_projects.dart';
+part 'keyring_relay.dart';
 part 'keyring_scripts.dart';
 
 /// The keys of one signed-in account on this device: its account key, and

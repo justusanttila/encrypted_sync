@@ -541,6 +541,89 @@ class CloudActivity {
   final DateTime? asOf;
 }
 
+/// A relay asking to be paired with an app, or paired with it (see
+/// `CloudRelay`).
+class RelayPairing {
+  const RelayPairing({
+    required this.deviceId,
+    required this.publicKey,
+    required this.commitment,
+    required this.name,
+    required this.requestedAt,
+    this.accountKey,
+    this.approverNonce,
+    this.deviceNonce,
+    this.sealedKey,
+  });
+
+  final String deviceId;
+
+  /// The relay's own key, which the relay key is sealed to.
+  final String publicKey;
+
+  /// The hash of [publicKey] and [deviceNonce] the relay asked with.
+  final String commitment;
+
+  final String name;
+  final DateTime requestedAt;
+
+  /// The app's account key as the approving device has it.
+  final String? accountKey;
+
+  /// The value the approving device added to the code.
+  final String? approverNonce;
+
+  /// The value the relay committed to, revealed for [approverNonce].
+  final String? deviceNonce;
+
+  /// The relay key sealed to [publicKey], once a device approved.
+  final String? sealedKey;
+
+  bool get isPaired => sealedKey != null;
+}
+
+/// One message on a relay channel: a part of a sealed request, its
+/// events, or a cancel, between the app's device [from] and the relay [to]
+/// (or back). A sealed body too large for one message travels in [parts]
+/// pieces.
+class RelayWire {
+  const RelayWire({
+    required this.kind,
+    required this.from,
+    required this.to,
+    required this.requestId,
+    required this.body,
+    this.seq = 0,
+    this.part = 0,
+    this.parts = 1,
+  });
+
+  final RelayWireKind kind;
+  final String from;
+  final String to;
+  final String requestId;
+
+  /// The order of a reply's messages, from 0.
+  final int seq;
+
+  final int part;
+  final int parts;
+
+  /// A piece of the sealed body.
+  final String body;
+}
+
+enum RelayWireKind { request, reply, cancel }
+
+/// A relay on the channel, as its presence says: [info] is what it
+/// announced, sealed.
+class RelayPresent {
+  const RelayPresent(this.deviceId, this.info);
+
+  final String deviceId;
+  final String info;
+}
+
 /// What goes over a script's live channel (Phase 5F), from device
 /// [deviceId].
 sealed class LiveMessage {

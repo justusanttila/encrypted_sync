@@ -14,8 +14,9 @@ and the reasoning behind it (Phases 5A to 5H).
 | --- | --- |
 | `lib/crypto/` | XChaCha20-Poly1305 content cipher, X25519 sealing, fingerprints, Argon2id recovery codes, approval codes, the device keychain (`KeyVault`), the keyring, and the encrypting wrappers around the cloud (`encrypted_cloud.dart`) |
 | `lib/cloud/` | The cloud interfaces (`cloud_services.dart`, `cloud_types.dart`), the Supabase adapter and its Realtime channels, and the log archive format |
+| `lib/relay/` | The relay: pairing a relay with an app by comparing codes (`RelayApproval` on the app, `RelayEnrollment` on the relay), and requests and replies sealed with the app's relay key over its channel (`RelayClient`, `RelayServer`) |
 | `lib/account/` | `AccountKeys`: the signed-in account's keys as an app's screens see them (locked, waiting for approval, recovery code to save, devices) |
-| `lib/testing/` | An in-memory cloud (`FakeCloud`), key server (`FakeKeyServer`, `FakeKeyVault`) and the old sealing format (`sealLegacy`) for apps' tests |
+| `lib/testing/` | An in-memory cloud (`FakeCloud`), key server (`FakeKeyServer`, `FakeKeyVault`), relay (`FakeRelayServer`) and the old sealing format (`sealLegacy`) for apps' tests |
 
 ## Using it
 
