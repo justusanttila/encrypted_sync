@@ -21,6 +21,16 @@ class FakeRelayServer {
   /// Messages matching this are lost on the way.
   bool Function(RelayWire wire)? drop;
 
+  /// Fails every channel [userId] has joined, as a dropped connection does.
+  void failChannels(String userId) {
+    for (final MapEntry(key: (user, _), value: joined) in channels.entries) {
+      if (user != userId) continue;
+      for (final channel in List.of(joined)) {
+        channel._fail(const CloudUnavailable('connection lost'));
+      }
+    }
+  }
+
   /// Takes device [deviceId] of [userId] off the list: it is unpaired from
   /// every app, and leaves the channels.
   void removeDevice(String userId, String deviceId) {
@@ -30,8 +40,8 @@ class FakeRelayServer {
     }
     for (final MapEntry(key: (user, _), value: joined) in channels.entries) {
       if (user != userId) continue;
-      for (final channel in joined.where((c) => c.deviceId == deviceId)) {
-        channel._fail();
+      for (final channel in [...joined.where((c) => c.deviceId == deviceId)]) {
+        channel._fail(const CloudAccessDenied('this device was signed out'));
       }
     }
   }
@@ -247,10 +257,10 @@ class FakeRelayChannel implements RelayChannel {
     await _relays.close();
   }
 
-  void _fail() {
+  void _fail(CloudException error) {
     _joined.remove(this);
     if (announced != null) _presenceChanged();
-    _messages.addError(const CloudAccessDenied('this device was signed out'));
+    _messages.addError(error);
     unawaited(_messages.close());
     unawaited(_relays.close());
   }

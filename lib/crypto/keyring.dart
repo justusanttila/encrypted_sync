@@ -8,11 +8,11 @@ import '../cloud/cloud_types.dart';
 import 'approval_code.dart';
 import 'content_cipher.dart';
 import 'crypto_failure.dart';
-import 'key_vault.dart';
 import 'keyring_types.dart';
 import 'recovery_code.dart';
 import 'relay_key.dart';
 import 'sealing.dart';
+import 'vault.dart';
 
 export 'keyring_types.dart';
 

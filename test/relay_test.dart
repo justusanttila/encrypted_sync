@@ -344,6 +344,13 @@ void main() {
       expect(relays.sent.last.kind, RelayWireKind.cancel);
     });
 
+    test('a dropped channel is left to whoever joined it', () async {
+      await joined((_) => const Stream.empty());
+      relays.failChannels('alice');
+      // Nothing escapes the relay's server as an uncaught error.
+      await pumpEventQueue();
+    });
+
     test('a relay that is offline is said so at once', () async {
       final (client, _) = await joined((_) => const Stream.empty());
       await expectLater(

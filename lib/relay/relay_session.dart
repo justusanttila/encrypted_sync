@@ -346,7 +346,11 @@ class RelayServer {
     this.gather = const Duration(milliseconds: 100),
     this.heartbeat = const Duration(seconds: 10),
   }) : _seal = _Seal(relayKey, app: app, accountId: accountId) {
-    _subscription = channel.messages.listen((wire) => unawaited(_heard(wire)));
+    _subscription = channel.messages.listen(
+      (wire) => unawaited(_heard(wire)),
+      // Whoever joined the channel watches it fail and joins again.
+      onError: (Object _) {},
+    );
   }
 
   final RelayChannel channel;
