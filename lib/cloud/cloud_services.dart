@@ -396,6 +396,95 @@ abstract interface class LiveCollaborationTransport {
   Future<LiveChannel> joinProject(String projectId, {required String deviceId});
 }
 
+/// The relay (see slugger's `supabase/migrations/20261024150000_relay.sql`):
+/// a device of the account that runs the AI requests of its other devices
+/// against a local model. Each app pairs it on its own by comparing codes
+/// as for a new device, and gives it a relay key that opens nothing else.
+/// Requests and replies go sealed over a channel per app and account.
+abstract interface class CloudRelay {
+  /// Registers the relay in the account's list of devices, or notes that
+  /// it was seen. [CloudGone] when another device removed it.
+  Future<DeviceRegistration> registerRelay(
+    String deviceId,
+    DevicePlatform platform, {
+    String? appVersion,
+  });
+
+  /// The relay asks to be paired with [app], committed to a value it
+  /// reveals later. Asking again with another key or commitment starts
+  /// over.
+  Future<void> requestRelayKey(
+    String app,
+    String deviceId,
+    String publicKey, {
+    required String commitment,
+    String name = '',
+  });
+
+  /// An app's device starts comparing codes with the relay, adding [nonce]
+  /// and the app's [accountKey]. [CloudConflict] if the request changed or
+  /// was answered.
+  Future<void> offerRelayNonce(
+    String app,
+    String deviceId,
+    String publicKey,
+    String nonce,
+    String accountKey,
+  );
+
+  /// The relay reveals [nonce] for the [approverNonce] it saw.
+  /// [CloudConflict] if another value was offered meanwhile.
+  Future<void> revealRelayNonce(
+    String app,
+    String deviceId,
+    String publicKey,
+    String approverNonce,
+    String nonce,
+  );
+
+  /// The account's relays for [app], paired or asking.
+  Future<List<RelayPairing>> relayPairings(String app);
+
+  /// Answers the relay with the relay key sealed to [publicKey].
+  /// [CloudConflict] if the request changed meanwhile.
+  Future<void> answerRelayKey(
+    String app,
+    String deviceId,
+    String publicKey,
+    String sealedKey,
+  );
+
+  /// Declines or unpairs the relay [deviceId] for [app].
+  Future<void> clearRelayKey(String app, String deviceId);
+
+  /// Joins [app]'s relay channel as [deviceId]. A [CloudException] when it
+  /// is refused or cannot be reached.
+  Future<RelayChannel> joinRelay(String app, {required String deviceId});
+}
+
+/// One joined relay channel. Its messages are sealed by the caller; the
+/// channel only carries them.
+abstract interface class RelayChannel {
+  /// The messages sent to this device. Ends with an error when the
+  /// channel fails, and ends after [leave].
+  Stream<RelayWire> get messages;
+
+  /// The relays on the channel now.
+  List<RelayPresent> get present;
+
+  /// [present], each time it changes.
+  Stream<List<RelayPresent>> get relays;
+
+  /// Sends [wire]. Best effort: lost on a failed channel.
+  Future<void> send(RelayWire wire);
+
+  /// Shows this device on the channel as a relay, with [info], sealed.
+  /// Announcing again replaces it.
+  Future<void> announce(String info);
+
+  Future<void> leave();
+}
+
 /// Problem reports from testers' devices, read in the cloud's dashboard
 /// and never by the app.
 abstract interface class CloudProblemReports {

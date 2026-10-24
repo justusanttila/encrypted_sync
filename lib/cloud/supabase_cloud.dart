@@ -12,6 +12,7 @@ import 'cloud_types.dart';
 import 'log_archive.dart';
 
 part 'supabase_live.dart';
+part 'supabase_relay.dart';
 
 /// The cloud on Supabase: auth, the directory and the change log over one
 /// [SupabaseClient]. Every write goes through the database functions of
@@ -24,6 +25,7 @@ class SupabaseCloud
         CloudDocumentStore,
         CloudKeyStore,
         CloudProblemReports,
+        CloudRelay,
         LiveCollaborationTransport {
   SupabaseCloud(this._client, {required this.appSchema});
 
@@ -912,6 +914,128 @@ class SupabaseCloud
     'p_detail': report.detail,
   });
 
+  // ---- Relay ----------------------------------------------------------------
+
+  @override
+  Future<DeviceRegistration> registerRelay(
+    String deviceId,
+    DevicePlatform platform, {
+    String? appVersion,
+  }) => _call(() async {
+    final answer =
+        await _identity.rpc<Object?>(
+              'register_device',
+              params: {
+                'p_device': deviceId,
+                'p_platform': platform.name,
+                'p_app_version': ?appVersion,
+              },
+            )
+            as Map<String, dynamic>;
+    return DeviceRegistration(
+      number: answer['number'] as int,
+      revived: answer['revived'] as bool? ?? false,
+    );
+  });
+
+  @override
+  Future<void> requestRelayKey(
+    String app,
+    String deviceId,
+    String publicKey, {
+    required String commitment,
+    String name = '',
+  }) => _rpc('request_relay_key', {
+    'p_app': app,
+    'p_device': deviceId,
+    'p_public_key': publicKey,
+    'p_commitment': commitment,
+    'p_name': name,
+  });
+
+  @override
+  Future<void> offerRelayNonce(
+    String app,
+    String deviceId,
+    String publicKey,
+    String nonce,
+    String accountKey,
+  ) => _rpc('offer_relay_nonce', {
+    'p_app': app,
+    'p_device': deviceId,
+    'p_public_key': publicKey,
+    'p_nonce': nonce,
+    'p_account_key': accountKey,
+  });
+
+  @override
+  Future<void> revealRelayNonce(
+    String app,
+    String deviceId,
+    String publicKey,
+    String approverNonce,
+    String nonce,
+  ) => _rpc('reveal_relay_nonce', {
+    'p_app': app,
+    'p_device': deviceId,
+    'p_public_key': publicKey,
+    'p_approver_nonce': approverNonce,
+    'p_nonce': nonce,
+  });
+
+  @override
+  Future<List<RelayPairing>> relayPairings(String app) => _call(() async {
+    final rows = await _rows(
+      _identity.rpc('my_relay_pairings', params: {'p_app': app}),
+    );
+    return [
+      for (final row in rows)
+        RelayPairing(
+          deviceId: row['device_id'] as String,
+          publicKey: row['public_key'] as String,
+          commitment: row['commitment'] as String,
+          name: row['name'] as String,
+          requestedAt: DateTime.parse(row['requested_at'] as String),
+          accountKey: row['account_key'] as String?,
+          approverNonce: row['approver_nonce'] as String?,
+          deviceNonce: row['device_nonce'] as String?,
+          sealedKey: row['sealed_key'] as String?,
+        ),
+    ];
+  });
+
+  @override
+  Future<void> answerRelayKey(
+    String app,
+    String deviceId,
+    String publicKey,
+    String sealedKey,
+  ) => _rpc('answer_relay_key', {
+    'p_app': app,
+    'p_device': deviceId,
+    'p_public_key': publicKey,
+    'p_sealed': sealedKey,
+  });
+
+  @override
+  Future<void> clearRelayKey(String app, String deviceId) =>
+      _rpc('clear_relay_key', {'p_app': app, 'p_device': deviceId});
+
+  @override
+  Future<RelayChannel> joinRelay(String app, {required String deviceId}) async {
+    final account = _client.auth.currentUser;
+    if (account == null) throw const CloudAccessDenied('Not signed in');
+    final channel = _SupabaseRelayChannel(
+      _client.channel(
+        'relay:$app:${account.id}',
+        opts: RealtimeChannelConfig(private: true, key: deviceId),
+      ),
+      deviceId,
+    );
+    await channel.subscribe();
+    return channel;
+  }
+
   // ---- Plumbing -------------------------------------------------------------
 
   Future<Object?> _rpc(String function, Map<String, Object?> params) => _call(
@@ -929,9 +1053,15 @@ class SupabaseCloud
   /// the app's. Keys are each app's own, so their functions are the app's:
   /// a device approved for one app gets nothing that opens another's.
   static const _identityFunctions = {
+    'answer_relay_key',
+    'clear_relay_key',
     'my_display_name',
+    'my_relay_pairings',
+    'offer_relay_nonce',
     'remove_device',
+    'request_relay_key',
     'require_user',
+    'reveal_relay_nonce',
     'session_removed',
     'set_display_name',
     'user_id_for_email',
