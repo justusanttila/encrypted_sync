@@ -29,10 +29,10 @@ class SupabaseCloud
 
   final SupabaseClient _client;
 
-  /// The database schema holding this app's tables and functions. What every
-  /// app shares (accounts, their keys, recovery and devices) is in
-  /// `identity`, so one Supabase project can serve several apps and an app
-  /// can later move to a project of its own.
+  /// The database schema holding this app's tables and functions, its keys
+  /// among them. What every app shares (the list of devices, display names)
+  /// is in `identity`, so one Supabase project can serve several apps and an
+  /// app can later move to a project of its own.
   final String appSchema;
 
   // ---- Auth -----------------------------------------------------------------
@@ -282,11 +282,11 @@ class SupabaseCloud
     final me = _client.auth.currentUser?.id;
     if (me == null) throw const CloudAccessDenied('Not signed in');
     final keys = await _rows(
-      _identity.from('account_keys').select('public_key').eq('user_id', me),
+      _app.from('account_keys').select('public_key').eq('user_id', me),
     );
     if (keys.isEmpty) return null;
     final recovery = await _rows(
-      _identity
+      _app
           .from('account_recovery')
           .select('wrapped_key, confirmed_at')
           .eq('user_id', me),
@@ -313,7 +313,7 @@ class SupabaseCloud
   @override
   Future<String?> publicKeyOf(String userId) => _call(() async {
     final rows = await _rows(
-      _identity.from('account_keys').select('public_key').eq('user_id', userId),
+      _app.from('account_keys').select('public_key').eq('user_id', userId),
     );
     return rows.isEmpty ? null : rows.single['public_key'] as String;
   });
@@ -380,7 +380,7 @@ class SupabaseCloud
   @override
   Future<List<DeviceKeyRequest>> deviceKeyRequests() => _call(() async {
     final rows = await _rows(
-      _identity
+      _app
           .from('device_key_requests')
           .select(
             'device_id, device_public_key, device_name, requested_at, '
@@ -443,7 +443,7 @@ class SupabaseCloud
 
   @override
   Future<List<CloudDevice>> devices() => _call(() async {
-    final rows = await _rows(_identity.rpc('my_devices'));
+    final rows = await _rows(_app.rpc('my_devices'));
     return [
       for (final row in rows)
         if (DevicePlatform.parse(row['platform'] as String)
@@ -926,21 +926,12 @@ class SupabaseCloud
   SupabaseQuerySchema get _app => _client.schema(appSchema);
 
   /// The functions of the shared account schema; every other function is
-  /// the app's.
+  /// the app's. Keys are each app's own, so their functions are the app's:
+  /// a device approved for one app gets nothing that opens another's.
   static const _identityFunctions = {
-    'answer_device_key',
-    'clear_device_key',
-    'confirm_recovery',
-    'my_devices',
     'my_display_name',
-    'offer_device_nonce',
-    'put_account_key',
-    'register_device',
-    'register_device_before_versions',
     'remove_device',
-    'request_device_key',
     'require_user',
-    'reveal_device_nonce',
     'session_removed',
     'set_display_name',
     'user_id_for_email',
