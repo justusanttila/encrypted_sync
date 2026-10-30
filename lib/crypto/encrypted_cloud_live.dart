@@ -59,7 +59,11 @@ class _EncryptedChannel implements LiveChannel {
                     null => null,
                     final opened => LivePlace(deviceId, opened),
                   },
-          LiveHere() || LiveLeft() || LiveMoved() || LiveGone() => message,
+          LiveHere() ||
+          LiveLeft() ||
+          LiveMoved() ||
+          LiveChanged() ||
+          LiveGone() => message,
         },
       )
       .where((m) => m != null)
@@ -79,7 +83,11 @@ class _EncryptedChannel implements LiveChannel {
       deviceId,
       await _Places.seal(keys, scriptId, deviceId, place),
     ),
-    LiveHere() || LiveLeft() || LiveMoved() || LiveGone() => message,
+    LiveHere() ||
+    LiveLeft() ||
+    LiveMoved() ||
+    LiveChanged() ||
+    LiveGone() => message,
   });
 
   @override

@@ -40,6 +40,22 @@ class _SupabaseLiveChannel implements LiveChannel {
         },
       )
       ..onBroadcast(
+        event: 'changed',
+        callback: (payload) {
+          final (device, script, position) = (
+            payload['device'],
+            payload['script'],
+            payload['position'],
+          );
+          if (device is String &&
+              script is String &&
+              position is num &&
+              device != _deviceId) {
+            _messages.add(LiveChanged(device, script, position.toInt()));
+          }
+        },
+      )
+      ..onBroadcast(
         event: 'pushed',
         callback: (payload) {
           final (device, position) = (payload['device'], payload['position']);
@@ -170,6 +186,10 @@ class _SupabaseLiveChannel implements LiveChannel {
         {'device': _deviceId, 'closed': closed},
       ),
       LiveMoved() => ('moved', {'device': _deviceId}),
+      LiveChanged(:final scriptId, :final position) => (
+        'changed',
+        {'device': _deviceId, 'script': scriptId, 'position': position},
+      ),
       // Presence says these, not the device.
       LiveHere() || LiveGone() => (null, null),
     };

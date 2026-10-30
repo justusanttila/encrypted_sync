@@ -680,6 +680,17 @@ final class LiveMoved extends LiveMessage {
   const LiveMoved(super.deviceId);
 }
 
+/// The device committed [position] to script [scriptId]'s log, so the
+/// others in the project can fetch it now rather than at their next round.
+/// Sent on a project's channel only, and says nothing of what was written:
+/// the batch stays sealed in the log.
+final class LiveChanged extends LiveMessage {
+  const LiveChanged(super.deviceId, this.scriptId, this.position);
+
+  final String scriptId;
+  final int position;
+}
+
 /// The device dropped off the channel without saying it would: the app was
 /// closed, went to the background or lost its connection. Only the channel
 /// says this; nobody sends it.

@@ -392,7 +392,8 @@ abstract interface class LiveCollaborationTransport {
   /// Joins project [projectId]'s channel as device [deviceId]: each device
   /// with one of its scripts open is on it, and says there when it opens or
   /// closes one ([LiveMoved]), so the others know at once which script it
-  /// is in. Fails as [join] does.
+  /// is in, and tells when it committed to one of them ([LiveChanged]).
+  /// Fails as [join] does.
   Future<LiveChannel> joinProject(String projectId, {required String deviceId});
 }
 
