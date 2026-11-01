@@ -34,10 +34,11 @@ and import the files they need, such as
 ## Not yet generic
 
 This first version is slugger's code as it was, so its names still speak of
-projects and scripts, and the Supabase migrations it talks to stay in slugger's
-`supabase/`. The next steps (see the ChapterAI sync plan) give each app its own
-keys under one account, move the shared account tables here, and add a log
-engine that apps plug their own change format into.
+projects and scripts. The Supabase migrations and Edge Functions it talks to
+are in [anttila_supabase](https://github.com/justusanttila/anttila_supabase).
+The next steps (see the ChapterAI sync plan) give each app its own keys under
+one account, move the shared account tables here, and add a log engine that
+apps plug their own change format into.
 
 The `slugger/...` labels inside the crypto (key derivation info, keychain slot
 names, the keychain's account name) are part of the stored format. Changing

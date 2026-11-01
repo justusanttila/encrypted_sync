@@ -397,7 +397,8 @@ abstract interface class LiveCollaborationTransport {
   Future<LiveChannel> joinProject(String projectId, {required String deviceId});
 }
 
-/// The relay (see slugger's `supabase/migrations/20261024150000_relay.sql`):
+/// The relay (see anttila_supabase's
+/// `supabase/migrations/20261024150000_relay.sql`):
 /// a device of the account that runs the AI requests of its other devices
 /// against a local model. Each app pairs it on its own by comparing codes
 /// as for a new device, and gives it a relay key that opens nothing else.
@@ -484,6 +485,26 @@ abstract interface class RelayChannel {
   Future<void> announce(String info);
 
   Future<void> leave();
+}
+
+/// Paying for an app's sync: a yearly subscription on the account, sold
+/// through Polar by anttila_supabase's `billing` function. The subscription
+/// is the account's, so every device signed in to it syncs.
+abstract interface class CloudBilling {
+  /// The account's sync of [app] as the cloud sees it now.
+  Future<SyncSubscription> syncSubscription(String app);
+
+  /// A checkout page for [app]'s sync, for this account, to open in the
+  /// browser. [returnUrl] is where it goes once paid.
+  Future<Uri> checkout(String app, {Uri? returnUrl});
+
+  /// The page where the account cancels its subscription or finds its
+  /// invoices, or null when it never bought one.
+  Future<Uri?> subscriptionPortal({Uri? returnUrl});
+
+  /// Asks the seller for the account's subscription now, for when it was
+  /// just paid and the seller's own notice hasn't arrived.
+  Future<void> refreshSubscription();
 }
 
 /// Problem reports from testers' devices, read in the cloud's dashboard

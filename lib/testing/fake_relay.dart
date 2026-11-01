@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:encrypted_sync/cloud/cloud_services.dart';
 import 'package:encrypted_sync/cloud/cloud_types.dart';
 
-/// The relay's part of the cloud in memory, with the rules of slugger's
-/// `supabase/migrations/20261024150000_relay.sql`.
+/// The relay's part of the cloud in memory, with the rules of
+/// anttila_supabase's `supabase/migrations/20261024150000_relay.sql`.
 class FakeRelayServer {
   /// Each account's registered devices, by id: removed or not.
   final devices = <String, Map<String, bool>>{};

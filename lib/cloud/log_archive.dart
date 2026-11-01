@@ -7,7 +7,8 @@ import 'cloud_types.dart';
 /// 5G). The server's archive function writes it without reading the
 /// batches: they come back exactly as they were committed.
 ///
-/// The format, shared with slugger's `supabase/functions/archive-idle`: "SLA1", then
+/// The format, shared with anttila_supabase's
+/// `supabase/functions/archive-idle`: "SLA1", then
 /// per batch, big-endian, its position (int64), batch and peer ids (16
 /// bytes each), framing and change versions (uint16 each), whether a viewer
 /// committed it (one byte), the payload's length (uint32) and the payload.

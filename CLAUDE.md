@@ -13,7 +13,8 @@ folder holds.
 - A change here can break its apps. Before pushing, run the affected tests of
   slugger (`../slugger`, with `../packages/encrypted_sync` linked to this
   checkout), and its Supabase checks after changing `lib/cloud/`
-  (`supabase test db`, `flutter test test_supabase`; see slugger's CLAUDE.md).
+  (`flutter test test_supabase` in slugger against the local stack of
+  `../anttila_supabase`, which has the server; see both CLAUDE.md files).
 
 ## Rules
 

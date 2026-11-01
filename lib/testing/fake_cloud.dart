@@ -761,3 +761,53 @@ class FakeAuth implements CloudAuth {
     account = null;
   }
 }
+
+/// Billing without a seller: [subscriptions] says what each app's sync is,
+/// and [checkout] pays at once unless [paying] is off. [portal] is null
+/// until something was bought.
+class FakeBilling implements CloudBilling {
+  FakeBilling({this.paying = true});
+
+  /// Each app's subscription; an app not here is free.
+  final subscriptions = <String, SyncSubscription>{};
+
+  /// Whether a checkout pays (as the browser would, later); otherwise the
+  /// subscription stays as it was.
+  bool paying;
+
+  /// What [refreshSubscription] finds, set by a checkout that paid.
+  final _paid = <String, SyncSubscription>{};
+
+  /// How often each method was called, for tests.
+  var checkouts = 0, refreshes = 0;
+
+  Uri? portal;
+
+  @override
+  Future<SyncSubscription> syncSubscription(String app) async =>
+      subscriptions[app] ?? SyncSubscription.free;
+
+  @override
+  Future<Uri> checkout(String app, {Uri? returnUrl}) async {
+    checkouts++;
+    if (paying) {
+      _paid[app] = SyncSubscription(
+        required: true,
+        allowed: true,
+        status: SubscriptionStatus.active,
+        activeUntil: DateTime.now().add(const Duration(days: 365)),
+      );
+      portal = Uri.parse('https://polar.test/portal');
+    }
+    return Uri.parse('https://polar.test/checkout/$app');
+  }
+
+  @override
+  Future<Uri?> subscriptionPortal({Uri? returnUrl}) async => portal;
+
+  @override
+  Future<void> refreshSubscription() async {
+    refreshes++;
+    subscriptions.addAll(_paid);
+  }
+}

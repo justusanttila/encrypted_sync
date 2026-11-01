@@ -52,7 +52,7 @@ class FakeDevice {
 }
 
 /// The key tables of the cloud in memory, with the rules of
-/// slugger's `supabase/migrations/20261007120000_schema.sql` and
+/// anttila_supabase's `supabase/migrations/20261007120000_schema.sql` and
 /// `20261017120000_devices.sql`.
 class FakeKeyServer {
   final publicKeys = <String, String>{};
