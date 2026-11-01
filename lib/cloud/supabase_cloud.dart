@@ -16,11 +16,12 @@ part 'supabase_relay.dart';
 
 /// The cloud on Supabase: auth, the directory and the change log over one
 /// [SupabaseClient]. Every write goes through the database functions of
-/// slugger's `supabase/migrations/`, which check the caller's role; reads go through
-/// row-level security. Nothing outside `lib/cloud/` sees a Supabase type.
+/// anttila_supabase's `supabase/migrations/`, which check the caller's role;
+/// reads go through row-level security. Nothing outside `lib/cloud/` sees a Supabase type.
 class SupabaseCloud
     implements
         CloudAuth,
+        CloudBilling,
         CloudDirectory,
         CloudDocumentStore,
         CloudKeyStore,
@@ -1032,6 +1033,65 @@ class SupabaseCloud
     return channel;
   }
 
+  // ---- Billing --------------------------------------------------------------
+
+  @override
+  Future<SyncSubscription> syncSubscription(String app) async {
+    final rows = await _rows(_rpc('my_sync', {'p_app': app}));
+    if (rows.isEmpty) throw const CloudAccessDenied('Not signed in');
+    final row = rows.single;
+    final until = row['active_until'] as String?;
+    return SyncSubscription(
+      required: row['required'] as bool,
+      allowed: row['allowed'] as bool,
+      status: switch (row['status']) {
+        'active' => SubscriptionStatus.active,
+        'ended' => SubscriptionStatus.ended,
+        _ => null,
+      },
+      activeUntil: until == null ? null : DateTime.parse(until),
+      granted: row['source'] == 'granted',
+    );
+  }
+
+  @override
+  Future<Uri> checkout(String app, {Uri? returnUrl}) async {
+    final url = await _billing({
+      'action': 'checkout',
+      'app': app,
+      'returnUrl': ?returnUrl?.toString(),
+    });
+    return Uri.parse(url! as String);
+  }
+
+  @override
+  Future<Uri?> subscriptionPortal({Uri? returnUrl}) async {
+    final url = await _billing({
+      'action': 'portal',
+      'returnUrl': ?returnUrl?.toString(),
+    });
+    return url == null ? null : Uri.parse(url as String);
+  }
+
+  @override
+  Future<void> refreshSubscription() => _billing({'action': 'refresh'});
+
+  /// Calls the billing function; its answer's `url`, or null for a 404
+  /// (nothing bought).
+  Future<Object?> _billing(Map<String, Object?> body) => _call(() async {
+    try {
+      final response = await _client.functions.invoke('billing', body: body);
+      return (response.data as Map<String, dynamic>?)?['url'];
+    } on FunctionException catch (error) {
+      if (error.status == 404) return null;
+      throw switch (error.status) {
+        401 || 403 => CloudAccessDenied('${error.details}'),
+        400 => CloudInvalid('${error.details}'),
+        _ => CloudUnavailable('${error.details}'),
+      };
+    }
+  });
+
   // ---- Plumbing -------------------------------------------------------------
 
   Future<Object?> _rpc(String function, Map<String, Object?> params) => _call(
@@ -1061,6 +1121,7 @@ class SupabaseCloud
     'clear_relay_key',
     'my_display_name',
     'my_relay_pairings',
+    'my_sync',
     'offer_relay_nonce',
     'remove_device',
     'request_relay_key',
@@ -1155,6 +1216,7 @@ class SupabaseCloud
         'SL412' => CloudCompacted(error.message),
         'SL429' => CloudBusy(error.message),
         'SL507' => CloudFull(error.message),
+        'SL402' => CloudUnpaid(error.message),
         'SL413' => CloudInvalid(error.message),
         'P0002' => CloudNotFound(error.message),
         '22023' || '22P02' || '23514' => CloudInvalid(error.message),

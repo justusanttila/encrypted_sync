@@ -768,10 +768,72 @@ class CloudFull extends CloudException {
   const CloudFull(super.message);
 }
 
+/// The account has no active subscription to this app's sync, and the app's
+/// sync is paid. Everything synced stays readable; nothing new is taken
+/// until [CloudBilling] says the account may sync again.
+class CloudUnpaid extends CloudAccessDenied {
+  const CloudUnpaid(super.message);
+}
+
 /// The script, title or place is encrypted (Phase 5H) and this device
 /// cannot open it: the account key is not unlocked here, or nobody has
 /// given this account the project's key yet. Nothing was changed; it syncs
 /// once the key is here.
 class CloudLocked extends CloudException {
   const CloudLocked(super.message);
+}
+
+/// Where an account's subscription to an app's sync stands.
+enum SubscriptionStatus {
+  /// Paid for, until [SyncSubscription.activeUntil].
+  active,
+
+  /// It was cancelled or not renewed.
+  ended,
+}
+
+/// The account's sync for one app: whether the app charges for it, whether
+/// this account may sync, and its subscription if it has had one.
+class SyncSubscription {
+  const SyncSubscription({
+    required this.required,
+    required this.allowed,
+    this.status,
+    this.activeUntil,
+    this.granted = false,
+  });
+
+  /// An app whose sync is free, or a cloud that sells nothing.
+  static const free = SyncSubscription(required: false, allowed: true);
+
+  /// Whether the app's sync needs a subscription. Until it does, everyone
+  /// syncs.
+  final bool required;
+
+  /// Whether this account may sync the app now. A few days past
+  /// [activeUntil] still count, for a renewal reported late.
+  final bool allowed;
+
+  /// Null when the account never subscribed.
+  final SubscriptionStatus? status;
+
+  /// When the paid period ends. Null for one [granted] by hand, which
+  /// doesn't end.
+  final DateTime? activeUntil;
+
+  /// Given rather than bought: there is nothing to manage.
+  final bool granted;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SyncSubscription &&
+      other.required == required &&
+      other.allowed == allowed &&
+      other.status == status &&
+      other.activeUntil == activeUntil &&
+      other.granted == granted;
+
+  @override
+  int get hashCode =>
+      Object.hash(required, allowed, status, activeUntil, granted);
 }
