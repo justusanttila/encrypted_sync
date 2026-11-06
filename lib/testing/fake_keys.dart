@@ -413,6 +413,19 @@ class FakeKeyStore implements CloudKeyStore {
   }
 
   @override
+  Future<Map<String, List<CloudScriptKey>>> scriptKeysOf(
+    Iterable<String> scriptIds,
+  ) async {
+    _live();
+    return {
+      for (final id in scriptIds)
+        if (server.scripts[id] case final script?
+            when server.projects[script.projectId]?.hasMember(userId) ?? false)
+          id: List.of(script.wraps),
+    };
+  }
+
+  @override
   Future<void> putScriptKey(
     String scriptId,
     int version,

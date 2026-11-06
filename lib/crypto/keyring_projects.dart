@@ -18,14 +18,19 @@ extension KeyringProjects on Keyring {
 
   /// Version [version] of a project's key, or null while nobody has sealed
   /// it to this account. [CryptoFailure] for a copy not sealed by the
-  /// project's owner or this account.
-  Future<Uint8List?> projectKey(String projectId, int version) async {
+  /// project's owner or this account. From [rows], the project's key rows
+  /// as just read, when given.
+  Future<Uint8List?> projectKey(
+    String projectId,
+    int version, [
+    List<CloudProjectKey>? rows,
+  ]) async {
     final cached = _projectKeys[(projectId, version)];
     if (cached != null) return cached;
     final pair = _requireAccount();
-    final row = (await keys.projectKeys(
-      projectId,
-    )).where((k) => k.version == version && k.userId == accountId).firstOrNull;
+    final row = (rows ?? await keys.projectKeys(projectId))
+        .where((k) => k.version == version && k.userId == accountId)
+        .firstOrNull;
     if (row == null) return null;
     final key = await _openProjectCopy(projectId, row, pair);
     await _saw(projectId, version);
@@ -39,13 +44,14 @@ extension KeyringProjects on Keyring {
     String projectId, [
     List<CloudProjectKey>? rows,
   ]) async {
+    final read = rows ?? await keys.projectKeys(projectId);
     final versions = [
-      for (final row in rows ?? await keys.projectKeys(projectId))
+      for (final row in read)
         if (row.userId == accountId) row.version,
     ]..sort((a, b) => b - a);
     for (final version in versions) {
       try {
-        final key = await projectKey(projectId, version);
+        final key = await projectKey(projectId, version, read);
         if (key != null) return VersionedKey(version, key);
       } on CryptoFailure {
         continue;

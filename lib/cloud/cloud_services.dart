@@ -244,6 +244,14 @@ abstract interface class CloudKeyStore {
   /// Every wrap of a script's keys.
   Future<List<CloudScriptKey>> scriptKeys(String scriptId);
 
+  /// Every wrap of the keys of each of [scriptIds] this account may read,
+  /// by script id, in one request: a device that just opened reads the
+  /// keys of all its titles at once rather than one script at a time. A
+  /// script left out has none it may read.
+  Future<Map<String, List<CloudScriptKey>>> scriptKeysOf(
+    Iterable<String> scriptIds,
+  );
+
   /// Stores version [version] of a script's key wrapped under version
   /// [projectKeyVersion] of its project's key. With [isNew], that version
   /// starts.

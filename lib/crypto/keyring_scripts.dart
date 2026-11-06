@@ -12,8 +12,51 @@ extension KeyringScripts on Keyring {
   }) async {
     final cached = _scriptKeys[(scriptId, version)];
     if (cached != null) return cached;
-    final wraps =
-        (await keys.scriptKeys(scriptId))
+    return _openScriptKey(
+      scriptId,
+      version,
+      await keys.scriptKeys(scriptId),
+      projectId: projectId,
+    );
+  }
+
+  /// Opens the script keys of [wanted], version by script id, that are not
+  /// open here yet, reading their wraps in one request rather than one a
+  /// script. Best effort: a key that can't be opened now is left for
+  /// [scriptKey] to try again, and says why there.
+  Future<void> openScriptKeys(Map<String, int> wanted) async {
+    final missing = {
+      for (final MapEntry(key: id, value: version) in wanted.entries)
+        if (!_scriptKeys.containsKey((id, version))) id: version,
+    };
+    if (missing.isEmpty) return;
+    final Map<String, List<CloudScriptKey>> wraps;
+    try {
+      wraps = await keys.scriptKeysOf(missing.keys);
+    } on CloudException {
+      return;
+    }
+    for (final MapEntry(key: id, value: version) in missing.entries) {
+      try {
+        await _openScriptKey(id, version, wraps[id] ?? const []);
+      } on CloudException {
+        continue;
+      } on CryptoFailure {
+        continue;
+      }
+    }
+  }
+
+  /// Version [version] of a script's key opened from [wraps], the wraps of
+  /// its keys the cloud gave, and kept for this run.
+  Future<Uint8List?> _openScriptKey(
+    String scriptId,
+    int version,
+    List<CloudScriptKey> wraps, {
+    String? projectId,
+  }) async {
+    final usable =
+        wraps
             .where(
               (k) =>
                   k.version == version &&
@@ -21,7 +64,7 @@ extension KeyringScripts on Keyring {
             )
             .toList()
           ..sort((a, b) => b.projectKeyVersion - a.projectKeyVersion);
-    for (final wrap in wraps) {
+    for (final wrap in usable) {
       final Uint8List? projectKey;
       try {
         projectKey = await this.projectKey(

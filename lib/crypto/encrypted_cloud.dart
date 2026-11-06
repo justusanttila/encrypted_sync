@@ -42,6 +42,12 @@ abstract interface class ContentKeys {
   /// Version [version] of a script's key.
   Future<Uint8List> scriptReadKey(String scriptId, int version);
 
+  /// Opens the script keys of [wanted], version by script id, all at once,
+  /// so [scriptReadKey] then has them without asking the cloud for each.
+  /// Best effort: never throws, and a key it could not open is read (or
+  /// refused) by [scriptReadKey] as before.
+  Future<void> openScriptKeys(Map<String, int> wanted);
+
   /// After script [scriptId] moved to project [projectId]: gives the
   /// project's members its keys.
   Future<void> scriptMoved(String scriptId, String projectId);

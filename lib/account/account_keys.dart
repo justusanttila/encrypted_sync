@@ -154,9 +154,10 @@ class AccountKeys extends ChangeNotifier implements ContentKeys {
   /// Reads where the account's keys stand, as each round begins: unlocks
   /// with an approval that arrived, makes the account key on its first
   /// device, asks for approval on a new one, and on an owner's device now
-  /// and then hands out project keys. Never throws: a round goes on, and
-  /// whatever needs the key reports locked.
-  Future<void> refresh() async {
+  /// and then hands out project keys (without [tend], [tendIfDue] does
+  /// that later). Never throws: a round goes on, and whatever needs the key
+  /// reports locked.
+  Future<void> refresh({bool tend = true}) async {
     final account = auth.account;
     if (account == null) {
       if (_keyring != null) {
@@ -175,7 +176,7 @@ class AccountKeys extends ChangeNotifier implements ContentKeys {
         if (!_recoveryChecked) await _keyStands(keyring);
         _pending = await keyring.pendingDevices();
         _devices = await keyring.keys.devices();
-        await _tendIfDue();
+        if (tend) await _tendIfDue();
         // Once unlocked, this device names its own key.
         if (_registeredWith != keyring.publicKey) await _register(keyring);
       }
@@ -412,6 +413,25 @@ class AccountKeys extends ChangeNotifier implements ContentKeys {
     onUnlocked?.call();
   }
 
+  /// Looks after the keys of the projects this account owns when that is
+  /// due, as [refresh] does: for an app that refreshes without it, so what
+  /// changed in the scripts comes first, and tends after. A failure is left
+  /// for the next time.
+  Future<void> tendIfDue() async {
+    if (_state != AccountKeyState.unlocked || _content == null) return;
+    try {
+      await _tendIfDue();
+    } on CloudUnavailable {
+      // The next round tends.
+    } catch (error, stackTrace) {
+      logError(
+        'Looking after the project keys failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
   Future<void> _tendIfDue() async {
     final now = clock();
     final last = _tendedAt;
@@ -617,6 +637,10 @@ class AccountKeys extends ChangeNotifier implements ContentKeys {
   @override
   Future<Uint8List> scriptReadKey(String scriptId, int version) =>
       _keys.scriptReadKey(scriptId, version);
+
+  @override
+  Future<void> openScriptKeys(Map<String, int> wanted) async =>
+      _content?.openScriptKeys(wanted);
 
   @override
   Future<void> scriptMoved(String scriptId, String projectId) =>

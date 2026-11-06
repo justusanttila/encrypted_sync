@@ -51,6 +51,11 @@ class EncryptedDirectory implements CloudDirectory {
     final listed = <CloudScript>[];
     final scripts = await inner.scripts();
     keys.observe(scripts: scripts);
+    // Each title opens with its script's own key: read them all at once.
+    await keys.openScriptKeys({
+      for (final s in scripts)
+        if (!s.isDeleted) s.id: ?SealedText.versionOf(s.title),
+    });
     for (final s in scripts) {
       final title = s.isDeleted
           ? ''

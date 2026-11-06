@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -539,6 +540,43 @@ class SupabaseCloud
         ),
     ];
   });
+
+  @override
+  Future<Map<String, List<CloudScriptKey>>> scriptKeysOf(
+    Iterable<String> scriptIds,
+  ) => _call(() async {
+    final ids = scriptIds.toSet().toList();
+    final byScript = <String, List<CloudScriptKey>>{};
+    // A few dozen ids a request keep the query string short.
+    for (var start = 0; start < ids.length; start += _idsPerRequest) {
+      final rows = await _rows(
+        _app
+            .from('script_keys')
+            .select(
+              'script_id, version, project_id, project_key_version, '
+              'wrapped_key',
+            )
+            .inFilter(
+              'script_id',
+              ids.sublist(start, min(start + _idsPerRequest, ids.length)),
+            ),
+      );
+      for (final row in rows) {
+        (byScript[row['script_id'] as String] ??= []).add(
+          CloudScriptKey(
+            version: row['version'] as int,
+            projectId: row['project_id'] as String,
+            projectKeyVersion: row['project_key_version'] as int,
+            wrappedKey: row['wrapped_key'] as String,
+          ),
+        );
+      }
+    }
+    return byScript;
+  });
+
+  /// How many ids one request of [scriptKeysOf] names.
+  static const _idsPerRequest = 50;
 
   @override
   Future<void> putScriptKey(

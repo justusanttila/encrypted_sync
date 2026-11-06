@@ -237,6 +237,12 @@ class KeyringContentKeys implements ContentKeys {
   }
 
   @override
+  Future<void> openScriptKeys(Map<String, int> wanted) async {
+    if (!keyring.isUnlocked) return;
+    await keyring.openScriptKeys(wanted);
+  }
+
+  @override
   Future<void> scriptMoved(String scriptId, String projectId) async {
     _requireUnlocked();
     forget(scriptId: scriptId);

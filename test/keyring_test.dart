@@ -499,6 +499,41 @@ void main() {
       expect(await dave.scriptKey('s1', 1, projectId: 'p1'), made.key);
     });
 
+    test('script keys open together in one request', () async {
+      await alice.makeProjectKey('p1', 1, members: {'bob': bob.publicKey!});
+      server.scripts['s2'] = FakeKeyScript('p1');
+      server.scripts['elsewhere'] = FakeKeyScript('p2');
+      server.projects['p2'] = FakeKeyProject('carol');
+      final s1 = await bob.makeScriptKey(
+        's1',
+        1,
+        projectId: 'p1',
+        projectKeyVersion: 1,
+      );
+      final s2 = await alice.makeScriptKey(
+        's2',
+        1,
+        projectId: 'p1',
+        projectKeyVersion: 1,
+      );
+
+      // Alice's phone, just opened: nothing in memory yet.
+      final store = _OneReadOnly(server, 'alice');
+      final phone = Keyring(
+        keys: store,
+        vault: FakeKeyVault(),
+        accountId: 'alice',
+        deviceId: 'phone',
+      );
+      await phone.load();
+      await phone.recover(await _codeFor(alice));
+      await phone.openScriptKeys({'s1': 1, 's2': 1, 'elsewhere': 1});
+      expect(store.bulkReads, 1);
+      store.closed = true;
+      expect(await phone.scriptKey('s1', 1), s1.key);
+      expect(await phone.scriptKey('s2', 1), s2.key);
+    });
+
     test('a moved script is wrapped again for its new project', () async {
       await alice.makeProjectKey('p1', 1);
       final made = await alice.makeScriptKey(
@@ -537,3 +572,26 @@ void main() {
 
 /// A recovery code for [keyring]'s account, replacing the one it had.
 Future<String> _codeFor(Keyring keyring) => keyring.newRecoveryCode();
+
+/// A key store that counts reads of many scripts' keys, and refuses reads
+/// of one script's once [closed].
+class _OneReadOnly extends FakeKeyStore {
+  _OneReadOnly(super.server, super.userId);
+
+  int bulkReads = 0;
+  bool closed = false;
+
+  @override
+  Future<Map<String, List<CloudScriptKey>>> scriptKeysOf(
+    Iterable<String> scriptIds,
+  ) {
+    bulkReads++;
+    return super.scriptKeysOf(scriptIds);
+  }
+
+  @override
+  Future<List<CloudScriptKey>> scriptKeys(String scriptId) {
+    if (closed) throw StateError('read $scriptId on its own');
+    return super.scriptKeys(scriptId);
+  }
+}
