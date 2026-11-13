@@ -3,8 +3,8 @@ import 'dart:typed_data';
 import 'cloud_types.dart';
 
 /// A stretch of a script's log that the cloud moved out of its database
-/// into Storage once nobody had written in the script for a while (Phase
-/// 5G). The server's archive function writes it without reading the
+/// into Storage once nobody had written in the script for a while.
+/// The server's archive function writes it without reading the
 /// batches: they come back exactly as they were committed.
 ///
 /// The format, shared with anttila_supabase's

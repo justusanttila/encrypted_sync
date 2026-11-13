@@ -62,8 +62,7 @@ abstract interface class CloudAuth {
 /// Projects and scripts in the cloud, and who may use them. The project is
 /// the unit of sync and sharing: its scripts go wherever it goes. These metadata
 /// operations are not part of the screenplay CRDT: the last rename or move
-/// the cloud commits wins, and a delete leaves a tombstone (see
-/// slugger's docs/plan-sync.md).
+/// the cloud commits wins, and a delete leaves a tombstone.
 abstract interface class CloudDirectory {
   /// Every project the account can see, deleted ones included.
   Future<List<CloudProject>> projects();
@@ -119,7 +118,7 @@ abstract interface class CloudDirectory {
   Future<void> setDisplayName(String name);
 }
 
-/// Where the encryption keys travel (Phase 5H). The cloud keeps them only
+/// Where the encryption keys travel. The cloud keeps them only
 /// as blobs it cannot open; `lib/crypto/keyring.dart` makes and opens them.
 /// A [CloudConflict] means another device got there first: read again.
 abstract interface class CloudKeyStore {
@@ -293,7 +292,7 @@ abstract interface class CloudDocumentStore {
 
   /// The batches committed after position [after], oldest first, at most
   /// [limit] of them, read from an archive when the cloud moved them out of
-  /// its database (Phase 5G). Throws [CloudCompacted] when some of them are
+  /// its database. Throws [CloudCompacted] when some of them are
   /// gone.
   Future<List<CommittedBatch>> batchesAfter(
     String scriptId,
@@ -386,7 +385,7 @@ abstract interface class CloudDocumentStore {
   Future<void> discardUpload(String scriptId, String snapshotId);
 }
 
-/// Live sync (Phase 5F): a channel per script that devices join by
+/// Live sync: a channel per script that devices join by
 /// themselves while the script is open, so each hears at once when another
 /// is in it. It passes on what each commits, says "pull now" and where
 /// carets are; the log stays the only record, so a channel that fails or

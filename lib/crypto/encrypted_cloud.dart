@@ -13,7 +13,7 @@ part 'encrypted_cloud_keys.dart';
 part 'encrypted_cloud_live.dart';
 part 'encrypted_cloud_store.dart';
 
-// End-to-end encryption around the cloud (Phase 5H). The sync engine keeps
+// End-to-end encryption around the cloud. The sync engine keeps
 // talking to a CloudDirectory, CloudDocumentStore and live transport as
 // before; these wrappers encrypt what goes up and open what comes down, so
 // the cloud keeps batches, baselines, titles and places it cannot read.
