@@ -4,9 +4,8 @@ End-to-end encrypted device sync over Supabase for Anttila.dev apps: accounts,
 device keys and approval, recovery codes, and the encrypted change log. The
 server only ever holds ciphertext and wrapped keys.
 
-The code was moved here from [slugger](https://github.com/justusanttila/slugger),
-which is its first user. Slugger's `docs/plan-sync.md` still holds the design
-and the reasoning behind it (Phases 5A to 5H).
+It is the client. The server it talks to (the Supabase migrations and Edge
+Functions) is [anttila_supabase](https://github.com/justusanttila/anttila_supabase).
 
 ## What is here
 
@@ -31,16 +30,19 @@ dependencies:
 and import the files they need, such as
 `package:encrypted_sync/crypto/keyring.dart`.
 
-## Not yet generic
+## Names and stored formats
 
-This first version is slugger's code as it was, so its names still speak of
-projects and scripts. The Supabase migrations and Edge Functions it talks to
-are in [anttila_supabase](https://github.com/justusanttila/anttila_supabase).
-The next steps (see the ChapterAI sync plan) give each app its own keys under
-one account, move the shared account tables here, and add a log engine that
-apps plug their own change format into.
+The code began in Slugger, a screenwriting app, so its names speak of
+projects and scripts. Another app maps its own data onto them: ChapterAI
+keeps a library as a project and each story as a script. Each app has its own
+keys under the one account (`Keyring(app:)`, `appVault(app)`) and its own
+schema and buckets on the server.
 
 The `slugger/...` labels inside the crypto (key derivation info, keychain slot
 names, the keychain's account name) are part of the stored format. Changing
 them would make every existing key and sealed blob unreadable, so they stay as
 they are even for other apps.
+
+## License
+
+Source available under the [Functional Source License, Version 1.1, MIT Future License](LICENSE.md) (FSL-1.1-MIT). You may read, run and change the code for any purpose except offering a competing product or service. Each version becomes MIT licensed two years after it was published.

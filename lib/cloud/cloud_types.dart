@@ -428,7 +428,7 @@ class CommittedBatch {
   final String peerId;
 
   /// The `ChangeCodec` framing and `Change` schema versions it was written
-  /// with (see slugger's docs/plan-sync.md).
+  /// with.
   final int framingVersion;
   final int changeVersion;
 
@@ -491,7 +491,7 @@ class CloudCheckpoint {
 }
 
 /// A device that had a script open lately, and where its writer was: what
-/// the markers of who is where show (Phase 5D).
+/// the markers of who is where show.
 class CloudActivity {
   const CloudActivity({
     required this.scriptId,
@@ -624,7 +624,7 @@ class RelayPresent {
   final String info;
 }
 
-/// What goes over a script's live channel (Phase 5F), from device
+/// What goes over a script's live channel, from device
 /// [deviceId].
 sealed class LiveMessage {
   const LiveMessage(this.deviceId);
@@ -775,7 +775,7 @@ class CloudUnpaid extends CloudAccessDenied {
   const CloudUnpaid(super.message);
 }
 
-/// The script, title or place is encrypted (Phase 5H) and this device
+/// The script, title or place is encrypted and this device
 /// cannot open it: the account key is not unlocked here, or nobody has
 /// given this account the project's key yet. Nothing was changed; it syncs
 /// once the key is here.
