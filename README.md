@@ -44,3 +44,7 @@ The `slugger/...` labels inside the crypto (key derivation info, keychain slot
 names, the keychain's account name) are part of the stored format. Changing
 them would make every existing key and sealed blob unreadable, so they stay as
 they are even for other apps.
+
+## License
+
+Source available under the [Functional Source License, Version 1.1, MIT Future License](LICENSE.md) (FSL-1.1-MIT). You may read, run and change the code for any purpose except offering a competing product or service. Each version becomes MIT licensed two years after it was published.
