@@ -9,6 +9,7 @@ import 'keyring.dart';
 import 'sealing.dart';
 
 part 'encrypted_cloud_directory.dart';
+part 'encrypted_cloud_files.dart';
 part 'encrypted_cloud_keys.dart';
 part 'encrypted_cloud_live.dart';
 part 'encrypted_cloud_store.dart';

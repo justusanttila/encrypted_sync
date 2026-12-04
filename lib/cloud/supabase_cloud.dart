@@ -25,6 +25,7 @@ class SupabaseCloud
         CloudBilling,
         CloudDirectory,
         CloudDocumentStore,
+        CloudFileStore,
         CloudKeyStore,
         CloudProblemReports,
         CloudRelay,
@@ -932,6 +933,55 @@ class SupabaseCloud
   static String _baselinePath(String scriptId, String snapshotId) =>
       '$scriptId/$snapshotId';
 
+  // ---- Files ----------------------------------------------------------------
+
+  @override
+  Future<void> putFile(String scriptId, String name, Uint8List bytes) =>
+      _call(() async {
+        try {
+          await _client.storage
+              .from(_files)
+              .uploadBinary(
+                _filePath(scriptId, name),
+                bytes,
+                fileOptions: const FileOptions(
+                  contentType: 'application/octet-stream',
+                ),
+              );
+        } on StorageException catch (error) {
+          // Names are never reused for other bytes: one already there is
+          // this file.
+          if (error.statusCode != '409' &&
+              !error.message.toLowerCase().contains('duplicate') &&
+              !error.message.toLowerCase().contains('already exists')) {
+            rethrow;
+          }
+        }
+      });
+
+  @override
+  Future<Uint8List?> getFile(String scriptId, String name) => _call(() async {
+    try {
+      return await _client.storage
+          .from(_files)
+          .download(_filePath(scriptId, name));
+    } on StorageException catch (error) {
+      // Storage answers a missing object with 404, or 400 "not found".
+      if (error.statusCode == '404' ||
+          error.message.toLowerCase().contains('not found')) {
+        return null;
+      }
+      rethrow;
+    }
+  });
+
+  @override
+  Future<void> removeFile(String scriptId, String name) => _call(() async {
+    await _client.storage.from(_files).remove([_filePath(scriptId, name)]);
+  });
+
+  static String _filePath(String scriptId, String name) => '$scriptId/$name';
+
   // ---- Problem reports ------------------------------------------------------
 
   @override
@@ -1150,6 +1200,9 @@ class SupabaseCloud
       appSchema == 'slugger' ? 'snapshots' : '${appSchema}_snapshots';
   String get _archives =>
       appSchema == 'slugger' ? 'archives' : '${appSchema}_archives';
+
+  /// The bucket of the files kept beside scripts (HonyakuAI's pictures).
+  String get _files => '${appSchema}_files';
 
   /// The functions of the shared account schema; every other function is
   /// the app's. Keys are each app's own, so their functions are the app's:
