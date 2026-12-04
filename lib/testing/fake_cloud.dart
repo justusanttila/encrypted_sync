@@ -71,6 +71,10 @@ class FakeServer {
   /// While set, new batches are refused: too many in the last minute.
   bool busy = false;
 
+  /// Accounts whose new batches are refused, as by a plan that doesn't
+  /// cover them (their own, or a shared project owner's Collab).
+  final unpaid = <String>{};
+
   /// How many commits were made, replays included.
   var commitCalls = 0;
 
@@ -391,6 +395,9 @@ class FakeCloud
     if (position == null) {
       if (server.busy) throw const CloudBusy('too many batches');
       if (server.full) throw const CloudFull('storage is full');
+      if (server.unpaid.contains(userId)) {
+        throw const CloudUnpaid('sync is not paid for on this account');
+      }
       position = ++script.lastPosition;
       script.updatedAt = server.now();
       script.batches.add(
