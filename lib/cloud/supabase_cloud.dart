@@ -222,10 +222,11 @@ class SupabaseCloud
   @override
   Future<String> shareProject(String id, String email, CloudRole role) async =>
       await _rpc('share_project', {
-        'p_id': id,
-        'p_email': email,
-        'p_role': role.name,
-      }) as String;
+            'p_id': id,
+            'p_email': email,
+            'p_role': role.name,
+          })
+          as String;
 
   @override
   Future<void> revokeProject(String id, String userId) =>
@@ -429,13 +430,15 @@ class SupabaseCloud
     String? certificate,
     String? appVersion,
   }) => _call(() async {
-    final answer = await _rpc('register_device', {
-      'p_device': deviceId,
-      'p_platform': platform.name,
-      'p_public_key': publicKey,
-      'p_certificate': certificate,
-      'p_app_version': ?appVersion,
-    }) as Map<String, dynamic>;
+    final answer =
+        await _rpc('register_device', {
+              'p_device': deviceId,
+              'p_platform': platform.name,
+              'p_public_key': publicKey,
+              'p_certificate': certificate,
+              'p_app_version': ?appVersion,
+            })
+            as Map<String, dynamic>;
     return DeviceRegistration(
       number: answer['number'] as int,
       revived: answer['revived'] as bool? ?? false,
@@ -859,7 +862,20 @@ class SupabaseCloud
             ),
           );
     } on StorageException catch (error) {
-      if (error.statusCode != '409') rethrow;
+      if (error.statusCode == '409') {
+        // Already there.
+      } else if (error.statusCode == '403' &&
+          await _app.rpc<bool>(
+                'may_write_script',
+                params: {'p_script': scriptId},
+              ) ==
+              false) {
+        // Storage says only "forbidden"; the server's own check tells a
+        // plan that doesn't cover the script from a role that doesn't.
+        throw CloudUnpaid(error.message);
+      } else {
+        rethrow;
+      }
     }
     await _app.rpc<void>(
       reset ? 'reset_baseline' : 'register_baseline',
@@ -954,14 +970,16 @@ class SupabaseCloud
     DevicePlatform platform, {
     String? appVersion,
   }) => _call(() async {
-    final answer = await _identity.rpc<Object?>(
-      'register_device',
-      params: {
-        'p_device': deviceId,
-        'p_platform': platform.name,
-        'p_app_version': ?appVersion,
-      },
-    ) as Map<String, dynamic>;
+    final answer =
+        await _identity.rpc<Object?>(
+              'register_device',
+              params: {
+                'p_device': deviceId,
+                'p_platform': platform.name,
+                'p_app_version': ?appVersion,
+              },
+            )
+            as Map<String, dynamic>;
     return DeviceRegistration(
       number: answer['number'] as int,
       revived: answer['revived'] as bool? ?? false,
