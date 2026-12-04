@@ -329,8 +329,9 @@ class RelayClient {
 
 /// Runs one relay request: gives the replies to [request], ending after
 /// the last. Cancelling the subscription withdraws it.
-typedef RelayHandler =
-    Stream<Map<String, Object?>> Function(Map<String, Object?> request);
+typedef RelayHandler = Stream<Map<String, Object?>> Function(
+  Map<String, Object?> request,
+);
 
 /// The relay's end: announces it on the channel and answers the requests
 /// sent to it with [handler], gathering replies into a few messages a

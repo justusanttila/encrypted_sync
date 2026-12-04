@@ -763,8 +763,9 @@ class FakeAuth implements CloudAuth {
 }
 
 /// Billing without a seller: [subscriptions] says what each app's sync is,
-/// and [checkout] pays at once unless [paying] is off. [portal] is null
-/// until something was bought.
+/// and a checkout pays at once unless [paying] is off; a plan bought gives
+/// sync in every app in [subscriptions], and Collab gives sharing too.
+/// [portal] is null until something was bought.
 class FakeBilling implements CloudBilling {
   FakeBilling({this.paying = true});
 
@@ -783,11 +784,16 @@ class FakeBilling implements CloudBilling {
 
   Uri? portal;
 
+  /// The plan bought, once refreshed; what [paidPlans] lists.
+  SyncPlan? plan;
+  SyncPlan? _paidPlan;
+
   @override
   Future<SyncSubscription> syncSubscription(String app) async =>
       subscriptions[app] ?? SyncSubscription.free;
 
   @override
+  @Deprecated('Use checkoutPlan')
   Future<Uri> checkout(String app, {Uri? returnUrl}) async {
     checkouts++;
     if (paying) {
@@ -803,11 +809,51 @@ class FakeBilling implements CloudBilling {
   }
 
   @override
+  Future<Uri?> checkoutPlan(SyncPlan plan, {Uri? returnUrl}) async {
+    checkouts++;
+    final changing = this.plan != null;
+    if (this.plan == plan) return null;
+    if (paying || changing) {
+      _paidPlan = plan;
+      final until = DateTime.now().add(const Duration(days: 365));
+      for (final app in {...subscriptions.keys, ..._paid.keys}) {
+        final was = subscriptions[app] ?? SyncSubscription.free;
+        _paid[app] = SyncSubscription(
+          required: was.required,
+          allowed: true,
+          status: SubscriptionStatus.active,
+          activeUntil: until,
+          plan: plan,
+          collabRequired: was.collabRequired,
+          collab: plan == SyncPlan.sluggerCollab || !was.collabRequired,
+        );
+      }
+      portal = Uri.parse('https://polar.test/portal');
+    }
+    return changing
+        ? null
+        : Uri.parse('https://polar.test/checkout/${plan.key}');
+  }
+
+  @override
+  Future<List<PaidPlan>> paidPlans() async => [
+    if (plan case final plan?)
+      PaidPlan(
+        plan: plan,
+        activeUntil: subscriptions.values
+            .map((s) => s.activeUntil)
+            .nonNulls
+            .firstOrNull,
+      ),
+  ];
+
+  @override
   Future<Uri?> subscriptionPortal({Uri? returnUrl}) async => portal;
 
   @override
   Future<void> refreshSubscription() async {
     refreshes++;
     subscriptions.addAll(_paid);
+    plan = _paidPlan ?? plan;
   }
 }

@@ -11,8 +11,11 @@ import '../crypto/keyring.dart';
 import '../crypto/sealing.dart';
 
 /// Writes down a failure with its cause.
-typedef ErrorLogger =
-    void Function(String message, {Object? error, StackTrace? stackTrace});
+typedef ErrorLogger = void Function(
+  String message, {
+  Object? error,
+  StackTrace? stackTrace,
+});
 
 void _debugLog(String message, {Object? error, StackTrace? stackTrace}) =>
     debugPrint(error == null ? message : '$message: $error');

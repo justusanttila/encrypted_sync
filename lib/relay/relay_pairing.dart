@@ -190,9 +190,9 @@ class RelayEnrollment {
   /// app approved. It reveals its value only for the first offer it saw,
   /// and takes only a key sealed with the account key the code covered.
   Future<RelayEnrollmentProgress> progress() async {
-    final pairing = (await relay.relayPairings(
-      app,
-    )).where((p) => p.deviceId == deviceId).firstOrNull;
+    final pairing = (await relay.relayPairings(app))
+        .where((p) => p.deviceId == deviceId)
+        .firstOrNull;
     if (await key() != null && await vault.read(_deviceSlot) == null) {
       // Paired here; unpaired since if the app took it back.
       if (pairing != null && pairing.isPaired) {

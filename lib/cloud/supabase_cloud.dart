@@ -222,11 +222,10 @@ class SupabaseCloud
   @override
   Future<String> shareProject(String id, String email, CloudRole role) async =>
       await _rpc('share_project', {
-            'p_id': id,
-            'p_email': email,
-            'p_role': role.name,
-          })
-          as String;
+        'p_id': id,
+        'p_email': email,
+        'p_role': role.name,
+      }) as String;
 
   @override
   Future<void> revokeProject(String id, String userId) =>
@@ -430,15 +429,13 @@ class SupabaseCloud
     String? certificate,
     String? appVersion,
   }) => _call(() async {
-    final answer =
-        await _rpc('register_device', {
-              'p_device': deviceId,
-              'p_platform': platform.name,
-              'p_public_key': publicKey,
-              'p_certificate': certificate,
-              'p_app_version': ?appVersion,
-            })
-            as Map<String, dynamic>;
+    final answer = await _rpc('register_device', {
+      'p_device': deviceId,
+      'p_platform': platform.name,
+      'p_public_key': publicKey,
+      'p_certificate': certificate,
+      'p_app_version': ?appVersion,
+    }) as Map<String, dynamic>;
     return DeviceRegistration(
       number: answer['number'] as int,
       revived: answer['revived'] as bool? ?? false,
@@ -957,16 +954,14 @@ class SupabaseCloud
     DevicePlatform platform, {
     String? appVersion,
   }) => _call(() async {
-    final answer =
-        await _identity.rpc<Object?>(
-              'register_device',
-              params: {
-                'p_device': deviceId,
-                'p_platform': platform.name,
-                'p_app_version': ?appVersion,
-              },
-            )
-            as Map<String, dynamic>;
+    final answer = await _identity.rpc<Object?>(
+      'register_device',
+      params: {
+        'p_device': deviceId,
+        'p_platform': platform.name,
+        'p_app_version': ?appVersion,
+      },
+    ) as Map<String, dynamic>;
     return DeviceRegistration(
       number: answer['number'] as int,
       revived: answer['revived'] as bool? ?? false,
@@ -1075,7 +1070,7 @@ class SupabaseCloud
 
   @override
   Future<SyncSubscription> syncSubscription(String app) async {
-    final rows = await _rows(_rpc('my_sync', {'p_app': app}));
+    final rows = await _rows(_rpc('my_plan', {'p_app': app}));
     if (rows.isEmpty) throw const CloudAccessDenied('Not signed in');
     final row = rows.single;
     final until = row['active_until'] as String?;
@@ -1089,17 +1084,44 @@ class SupabaseCloud
       },
       activeUntil: until == null ? null : DateTime.parse(until),
       granted: row['source'] == 'granted',
+      plan: SyncPlan.ofKey(row['plan'] as String?),
+      trial: row['trial'] as bool? ?? false,
+      collabRequired: row['collab_required'] as bool? ?? false,
+      collab: row['collab'] as bool? ?? true,
     );
   }
 
   @override
-  Future<Uri> checkout(String app, {Uri? returnUrl}) async {
+  @Deprecated('Use checkoutPlan')
+  Future<Uri> checkout(String app, {Uri? returnUrl}) async =>
+      (await checkoutPlan(SyncPlan.sync, returnUrl: returnUrl)) ??
+      (throw const CloudInvalid('This account already has a plan'));
+
+  @override
+  Future<Uri?> checkoutPlan(SyncPlan plan, {Uri? returnUrl}) async {
     final url = await _billing({
       'action': 'checkout',
-      'app': app,
+      'plan': plan.key,
       'returnUrl': ?returnUrl?.toString(),
     });
-    return Uri.parse(url! as String);
+    return url == null ? null : Uri.parse(url as String);
+  }
+
+  @override
+  Future<List<PaidPlan>> paidPlans() async {
+    final rows = await _rows(_rpc('my_paid_plans', {}));
+    return [
+      for (final row in rows)
+        if (SyncPlan.ofKey(row['plan'] as String?) case final plan?)
+          PaidPlan(
+            plan: plan,
+            activeUntil: switch (row['active_until']) {
+              final String until => DateTime.parse(until),
+              _ => null,
+            },
+            trial: row['trial'] as bool? ?? false,
+          ),
+    ];
   }
 
   @override
@@ -1115,13 +1137,13 @@ class SupabaseCloud
   Future<void> refreshSubscription() => _billing({'action': 'refresh'});
 
   /// Calls the billing function; its answer's `url`, or null for a 404
-  /// (nothing bought).
+  /// (nothing bought) and a 409 (the plan the account already has).
   Future<Object?> _billing(Map<String, Object?> body) => _call(() async {
     try {
       final response = await _client.functions.invoke('billing', body: body);
       return (response.data as Map<String, dynamic>?)?['url'];
     } on FunctionException catch (error) {
-      if (error.status == 404) return null;
+      if (error.status == 404 || error.status == 409) return null;
       throw switch (error.status) {
         401 || 403 => CloudAccessDenied('${error.details}'),
         400 => CloudInvalid('${error.details}'),
@@ -1158,6 +1180,8 @@ class SupabaseCloud
     'answer_relay_key',
     'clear_relay_key',
     'my_display_name',
+    'my_paid_plans',
+    'my_plan',
     'my_relay_pairings',
     'my_sync',
     'offer_relay_nonce',
