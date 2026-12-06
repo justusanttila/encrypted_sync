@@ -700,6 +700,37 @@ final class LiveGone extends LiveMessage {
 
 /// Why a cloud call failed. Callers tell retrying apart from giving up by
 /// the subtype, never by the message.
+/// How full the account's cloud space is, every app together.
+class CloudStorageUse {
+  const CloudStorageUse({
+    required this.activeBytes,
+    required this.activeQuota,
+    required this.usedBytes,
+    required this.quota,
+  });
+
+  /// The live change log, in the cloud's database: what syncs now.
+  final int activeBytes;
+  final int activeQuota;
+
+  /// Everything the account keeps, the live log included.
+  final int usedBytes;
+  final int quota;
+
+  /// Whether the live log is nearly full, though the space as a whole has
+  /// room: older logs go to the archive at night and free it.
+  bool get activeNearlyFull => activeBytes >= activeQuota * 0.9;
+
+  bool get nearlyFull => usedBytes >= quota * 0.9;
+
+  /// The larger of the two shares used, from 0 to 1.
+  double get fullness => [
+    if (activeQuota > 0) activeBytes / activeQuota,
+    if (quota > 0) usedBytes / quota,
+    0.0,
+  ].reduce((a, b) => a > b ? a : b).clamp(0.0, 1.0);
+}
+
 sealed class CloudException implements Exception {
   const CloudException(this.message);
 
@@ -762,8 +793,10 @@ class CloudBusy extends CloudUnavailable {
   const CloudBusy(super.message);
 }
 
-/// The project owner's cloud storage is full. Nothing new is taken until
-/// compaction or deleting scripts makes room; edits wait on the device.
+/// The project owner's cloud storage is full: the account's space, or the
+/// part of it that can be live change log ([CloudStorageUse] tells which).
+/// Nothing new is taken until compaction, the nightly archive or deleting
+/// scripts makes room; edits wait on the device.
 class CloudFull extends CloudException {
   const CloudFull(super.message);
 }

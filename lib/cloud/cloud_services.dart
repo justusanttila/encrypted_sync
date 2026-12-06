@@ -541,6 +541,20 @@ abstract interface class CloudBilling {
   Future<void> refreshSubscription();
 }
 
+/// The account's cloud space: one pool for every app, of which part can be
+/// live change log, the rest archived logs, snapshots and files. Nothing
+/// here reads content.
+abstract interface class CloudStorageSpace {
+  /// How much of the account's space is used, every app's together.
+  Future<CloudStorageUse> storageUse();
+
+  /// Asks for script [scriptId]'s log to be archived at the cloud's next
+  /// nightly run, for one no device of the account keeps. Its batches stay
+  /// readable ([CloudDocumentStore.batchesAfter] reads archives), and
+  /// writing to it again makes it live as before. Editors and owners.
+  Future<void> requestArchive(String scriptId);
+}
+
 /// Problem reports from testers' devices, read in the cloud's dashboard
 /// and never by the app.
 abstract interface class CloudProblemReports {
