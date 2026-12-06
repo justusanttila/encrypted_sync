@@ -50,6 +50,9 @@ class FakeServer {
   final projects = <String, ({String title, bool deleted})>{};
   final scripts = <String, FakeScript>{};
 
+  /// The files kept beside each script, by script and name, as stored.
+  final files = <String, Map<String, Uint8List>>{};
+
   /// Accounts whose access was taken back.
   final revoked = <String>{};
 
@@ -200,7 +203,11 @@ class FakeLiveChannel implements LiveChannel {
 
 /// A device's view of a [FakeServer], signed in as [userId].
 class FakeCloud
-    implements CloudDirectory, CloudDocumentStore, LiveCollaborationTransport {
+    implements
+        CloudDirectory,
+        CloudDocumentStore,
+        CloudFileStore,
+        LiveCollaborationTransport {
   FakeCloud(this.server, this.userId);
 
   final FakeServer server;
@@ -635,6 +642,24 @@ class FakeCloud
     String scriptId,
     CloudBaseline baseline,
   ) async => _script(scriptId).baselines[baseline.snapshotId]!;
+
+  @override
+  Future<void> putFile(String scriptId, String name, Uint8List bytes) async {
+    _script(scriptId);
+    server.files.putIfAbsent(scriptId, () => {}).putIfAbsent(name, () => bytes);
+  }
+
+  @override
+  Future<Uint8List?> getFile(String scriptId, String name) async {
+    _check();
+    return server.files[scriptId]?[name];
+  }
+
+  @override
+  Future<void> removeFile(String scriptId, String name) async {
+    _check();
+    server.files[scriptId]?.remove(name);
+  }
 
   @override
   Future<LiveChannel> join(String scriptId, {required String deviceId}) async {

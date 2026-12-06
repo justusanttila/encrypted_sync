@@ -263,6 +263,21 @@ abstract interface class CloudKeyStore {
   });
 }
 
+/// Files kept beside a script's log, such as a book's pictures: each is
+/// stored once under a name the app chooses and never changes after, so the
+/// devices that need it download it by that name.
+abstract interface class CloudFileStore {
+  /// Keeps [bytes] as [name] among [scriptId]'s files. A name already there
+  /// stays as it is, so an upload retried after a lost reply is no error.
+  Future<void> putFile(String scriptId, String name, Uint8List bytes);
+
+  /// The file [name] of [scriptId], or null when there is none.
+  Future<Uint8List?> getFile(String scriptId, String name);
+
+  /// Removes the file; one already gone is no error.
+  Future<void> removeFile(String scriptId, String name);
+}
+
 /// A script's durable log of CRDT change batches, its snapshot baselines,
 /// the peers that write it, and each device's checkpoint.
 abstract interface class CloudDocumentStore {
