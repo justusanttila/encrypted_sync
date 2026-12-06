@@ -509,16 +509,28 @@ abstract interface class RelayChannel {
   Future<void> leave();
 }
 
-/// Paying for an app's sync: a yearly subscription on the account, sold
-/// through Polar by anttila_supabase's `billing` function. The subscription
-/// is the account's, so every device signed in to it syncs.
+/// Paying for sync and sharing: the account's plan ([SyncPlan]), a yearly
+/// subscription sold through Polar by anttila_supabase's `billing`
+/// function. The plan is the account's, so every device signed in to it,
+/// in every app, syncs.
 abstract interface class CloudBilling {
   /// The account's sync of [app] as the cloud sees it now.
   Future<SyncSubscription> syncSubscription(String app);
 
-  /// A checkout page for [app]'s sync, for this account, to open in the
+  /// A checkout page for the Sync plan, for this account, to open in the
   /// browser. [returnUrl] is where it goes once paid.
+  @Deprecated('Use checkoutPlan')
   Future<Uri> checkout(String app, {Uri? returnUrl});
+
+  /// A checkout page for [plan], for this account, to open in the browser;
+  /// [returnUrl] is where it goes once paid. Null when there is nothing to
+  /// pay there: an account on the other plan has it changed at once (the
+  /// difference is charged or credited to its card), and one already on
+  /// [plan] keeps it. Refresh the subscription after either.
+  Future<Uri?> checkoutPlan(SyncPlan plan, {Uri? returnUrl});
+
+  /// The plans the account pays for, which deleting the account ends.
+  Future<List<PaidPlan>> paidPlans();
 
   /// The page where the account cancels its subscription or finds its
   /// invoices, or null when it never bought one.

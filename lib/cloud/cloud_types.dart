@@ -792,8 +792,30 @@ enum SubscriptionStatus {
   ended,
 }
 
+/// A plan the account can buy. Each is a yearly subscription sold through
+/// Polar; [key] is how the server names it.
+enum SyncPlan {
+  /// Sync and relay in every Anttila.dev app.
+  sync('sync'),
+
+  /// Everything in [sync], plus sharing Slugger scripts with co-writers.
+  /// Only the owner of a shared script needs it.
+  sluggerCollab('slugger_collab');
+
+  const SyncPlan(this.key);
+
+  final String key;
+
+  /// The plan the server calls [key], or null for a key that is no plan
+  /// (a subscription to one app, granted by hand).
+  static SyncPlan? ofKey(String? key) =>
+      values.where((plan) => plan.key == key).firstOrNull;
+}
+
 /// The account's sync for one app: whether the app charges for it, whether
-/// this account may sync, and its subscription if it has had one.
+/// this account may sync, and its subscription if it has had one. In an app
+/// with sharing, also whether sharing is paid and whether this account may
+/// share.
 class SyncSubscription {
   const SyncSubscription({
     required this.required,
@@ -801,6 +823,10 @@ class SyncSubscription {
     this.status,
     this.activeUntil,
     this.granted = false,
+    this.plan,
+    this.trial = false,
+    this.collabRequired = false,
+    this.collab = true,
   });
 
   /// An app whose sync is free, or a cloud that sells nothing.
@@ -817,12 +843,26 @@ class SyncSubscription {
   /// Null when the account never subscribed.
   final SubscriptionStatus? status;
 
-  /// When the paid period ends. Null for one [granted] by hand, which
-  /// doesn't end.
+  /// When the paid period ends, or the trial. Null for one [granted] by
+  /// hand, which doesn't end.
   final DateTime? activeUntil;
 
   /// Given rather than bought: there is nothing to manage.
   final bool granted;
+
+  /// The plan the subscription is to. Null when there is none, or for a
+  /// subscription to this one app.
+  final SyncPlan? plan;
+
+  /// Running on a free trial: the first payment is at [activeUntil].
+  final bool trial;
+
+  /// Whether sharing this app's projects needs a plan that includes it.
+  final bool collabRequired;
+
+  /// Whether this account may share its projects now. A co-writer never
+  /// needs it: the owner's plan covers everyone in a shared project.
+  final bool collab;
 
   @override
   bool operator ==(Object other) =>
@@ -831,9 +871,44 @@ class SyncSubscription {
       other.allowed == allowed &&
       other.status == status &&
       other.activeUntil == activeUntil &&
-      other.granted == granted;
+      other.granted == granted &&
+      other.plan == plan &&
+      other.trial == trial &&
+      other.collabRequired == collabRequired &&
+      other.collab == collab;
 
   @override
-  int get hashCode =>
-      Object.hash(required, allowed, status, activeUntil, granted);
+  int get hashCode => Object.hash(
+    required,
+    allowed,
+    status,
+    activeUntil,
+    granted,
+    plan,
+    trial,
+    collabRequired,
+    collab,
+  );
+}
+
+/// A plan the account pays for through the seller, which deleting the
+/// account ends.
+class PaidPlan {
+  const PaidPlan({required this.plan, this.activeUntil, this.trial = false});
+
+  final SyncPlan plan;
+
+  /// When the paid period, or the trial, ends.
+  final DateTime? activeUntil;
+  final bool trial;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PaidPlan &&
+      other.plan == plan &&
+      other.activeUntil == activeUntil &&
+      other.trial == trial;
+
+  @override
+  int get hashCode => Object.hash(plan, activeUntil, trial);
 }
