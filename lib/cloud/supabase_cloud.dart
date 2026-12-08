@@ -29,6 +29,7 @@ class SupabaseCloud
         CloudKeyStore,
         CloudProblemReports,
         CloudRelay,
+        CloudStorageSpace,
         LiveCollaborationTransport {
   SupabaseCloud(this._client, {required this.appSchema});
 
@@ -1219,6 +1220,27 @@ class SupabaseCloud
       };
     }
   });
+
+  // ---- Storage space ---------------------------------------------------------
+
+  @override
+  Future<CloudStorageUse> storageUse() async {
+    final rows = await _rpc('my_storage', const {}) as List;
+    final row = rows.isEmpty
+        ? const <String, Object?>{}
+        : rows.first as Map<String, Object?>;
+    int read(String key) => (row[key] as num?)?.toInt() ?? 0;
+    return CloudStorageUse(
+      activeBytes: read('log_used'),
+      activeQuota: read('log_quota'),
+      usedBytes: read('used'),
+      quota: read('quota'),
+    );
+  }
+
+  @override
+  Future<void> requestArchive(String scriptId) =>
+      _rpc('request_archive', {'p_id': scriptId});
 
   // ---- Plumbing -------------------------------------------------------------
 

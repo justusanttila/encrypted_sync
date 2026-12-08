@@ -22,6 +22,10 @@ class FakeScript {
   /// Every batch at or before this position was deleted.
   var prunedThrough = 0;
 
+  /// When the account asked for the log to be archived
+  /// ([CloudStorageSpace.requestArchive]).
+  DateTime? archiveRequestedAt;
+
   /// Where the project owner last put their version in place of the
   /// cloud's.
   var resetPosition = 0;
@@ -70,6 +74,14 @@ class FakeServer {
 
   /// While set, new batches are refused: the owner's storage is full.
   bool full = false;
+
+  /// What [CloudStorageSpace.storageUse] answers.
+  CloudStorageUse storageUse = const CloudStorageUse(
+    activeBytes: 0,
+    activeQuota: 100 * 1024 * 1024,
+    usedBytes: 0,
+    quota: 1024 * 1024 * 1024,
+  );
 
   /// While set, new batches are refused: too many in the last minute.
   bool busy = false;
@@ -207,6 +219,7 @@ class FakeCloud
         CloudDirectory,
         CloudDocumentStore,
         CloudFileStore,
+        CloudStorageSpace,
         LiveCollaborationTransport {
   FakeCloud(this.server, this.userId);
 
@@ -306,6 +319,16 @@ class FakeCloud
 
   @override
   Future<void> deleteScript(String id) async => _script(id).deleted = true;
+
+  @override
+  Future<CloudStorageUse> storageUse() async {
+    _check();
+    return server.storageUse;
+  }
+
+  @override
+  Future<void> requestArchive(String scriptId) async =>
+      _script(scriptId).archiveRequestedAt = DateTime.now();
 
   @override
   Future<String> shareProject(String id, String email, CloudRole role) async {
