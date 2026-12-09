@@ -21,6 +21,7 @@ part 'supabase_relay.dart';
 /// reads go through row-level security. Nothing outside `lib/cloud/` sees a Supabase type.
 class SupabaseCloud
     implements
+        CloudAppVersions,
         CloudAuth,
         CloudBilling,
         CloudDirectory,
@@ -1224,6 +1225,12 @@ class SupabaseCloud
   // ---- Storage space ---------------------------------------------------------
 
   @override
+  Future<int> minimumBuild() async {
+    final build = await _rpc('minimum_build', {'p_app': appSchema});
+    return (build as num?)?.toInt() ?? 0;
+  }
+
+  @override
   Future<CloudStorageUse> storageUse() async {
     final rows = await _rpc('my_storage', const {}) as List;
     final row = rows.isEmpty
@@ -1272,6 +1279,7 @@ class SupabaseCloud
   static const _identityFunctions = {
     'answer_relay_key',
     'clear_relay_key',
+    'minimum_build',
     'my_display_name',
     'my_paid_plans',
     'my_plan',

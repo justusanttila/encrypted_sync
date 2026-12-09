@@ -555,6 +555,15 @@ abstract interface class CloudStorageSpace {
   Future<void> requestArchive(String scriptId);
 }
 
+/// Which builds of the app may still sync, so a release that older builds
+/// can't sync with safely can turn them off without a release of its own.
+abstract interface class CloudAppVersions {
+  /// The oldest build of the app that may sync, by the build number after
+  /// the "+" in its version; 0 while any may. A build below it stops
+  /// syncing and asks for an update. Needs no account.
+  Future<int> minimumBuild();
+}
+
 /// Problem reports from testers' devices, read in the cloud's dashboard
 /// and never by the app.
 abstract interface class CloudProblemReports {

@@ -69,6 +69,9 @@ class FakeServer {
   /// While set, every call fails as if the network were down.
   bool offline = false;
 
+  /// What [FakeCloud.minimumBuild] answers.
+  int minimumBuild = 0;
+
   /// The next commit is made, but its reply is lost on the way back.
   bool loseNextCommitReply = false;
 
@@ -216,6 +219,7 @@ class FakeLiveChannel implements LiveChannel {
 /// A device's view of a [FakeServer], signed in as [userId].
 class FakeCloud
     implements
+        CloudAppVersions,
         CloudDirectory,
         CloudDocumentStore,
         CloudFileStore,
@@ -319,6 +323,12 @@ class FakeCloud
 
   @override
   Future<void> deleteScript(String id) async => _script(id).deleted = true;
+
+  @override
+  Future<int> minimumBuild() async {
+    if (server.offline) throw const CloudUnavailable('offline');
+    return server.minimumBuild;
+  }
 
   @override
   Future<CloudStorageUse> storageUse() async {
