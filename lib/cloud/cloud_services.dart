@@ -511,7 +511,8 @@ abstract interface class RelayChannel {
 
 /// Paying for sync and sharing: the account's plan ([SyncPlan]), a yearly
 /// subscription sold through Polar by anttila_supabase's `billing`
-/// function. The plan is the account's, so every device signed in to it,
+/// function, or, in an app installed from Google Play or the App Store, by
+/// the store. The plan is the account's, so every device signed in to it,
 /// in every app, syncs.
 abstract interface class CloudBilling {
   /// The account's sync of [app] as the cloud sees it now.
@@ -539,6 +540,15 @@ abstract interface class CloudBilling {
   /// Asks the seller for the account's subscription now, for when it was
   /// just paid and the seller's own notice hasn't arrived.
   Future<void> refreshSubscription();
+
+  /// Has the server look [purchase] up in its store and keep it for this
+  /// account. Sent after every purchase and restore; the app finishes the
+  /// purchase in the store only once it is [StorePurchaseResult.saved].
+  Future<StorePurchaseResult> saveStorePurchase(StorePurchase purchase);
+
+  /// The plans the account pays for in an app store, which deleting the
+  /// account doesn't end.
+  Future<List<StorePlan>> storePlans();
 }
 
 /// The account's cloud space: one pool for every app, of which part can be

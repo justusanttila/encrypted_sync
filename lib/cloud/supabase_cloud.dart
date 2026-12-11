@@ -1159,6 +1159,7 @@ class SupabaseCloud
       trial: row['trial'] as bool? ?? false,
       collabRequired: row['collab_required'] as bool? ?? false,
       collab: row['collab'] as bool? ?? true,
+      store: PlanStore.ofKey(row['source'] as String?),
     );
   }
 
@@ -1206,6 +1207,57 @@ class SupabaseCloud
 
   @override
   Future<void> refreshSubscription() => _billing({'action': 'refresh'});
+
+  @override
+  Future<StorePurchaseResult> saveStorePurchase(StorePurchase purchase) =>
+      _call(() async {
+        try {
+          await _client.functions.invoke(
+            'store-purchase',
+            body: {
+              'store': purchase.store.key,
+              'appId': purchase.appId,
+              switch (purchase.store) {
+                PlanStore.googlePlay => 'token',
+                PlanStore.appStore => 'transactionId',
+              }: purchase.id,
+            },
+          );
+          return StorePurchaseResult.saved;
+        } on FunctionException catch (error) {
+          return switch (error.status) {
+            409 => StorePurchaseResult.taken,
+            404 || 400 => StorePurchaseResult.unknown,
+            401 || 403 => throw CloudAccessDenied('${error.details}'),
+            _ => throw CloudUnavailable('${error.details}'),
+          };
+        }
+      });
+
+  @override
+  Future<List<StorePlan>> storePlans() async {
+    final rows = await _rows(_rpc('my_store_plans', {}));
+    return [
+      for (final row in rows)
+        if ((
+              SyncPlan.ofKey(row['plan'] as String?),
+              PlanStore.ofKey(row['store'] as String?),
+            )
+            case (final plan?, final store?))
+          StorePlan(
+            plan: plan,
+            store: store,
+            appId: row['app_id'] as String,
+            productId: row['product_id'] as String,
+            activeUntil: switch (row['active_until']) {
+              final String until => DateTime.parse(until),
+              _ => null,
+            },
+            autoRenews: row['auto_renews'] as bool? ?? true,
+            trial: row['trial'] as bool? ?? false,
+          ),
+    ];
+  }
 
   /// Calls the billing function; its answer's `url`, or null for a 404
   /// (nothing bought) and a 409 (the plan the account already has).
@@ -1290,6 +1342,7 @@ class SupabaseCloud
     'my_paid_plans',
     'my_plan',
     'my_relay_pairings',
+    'my_store_plans',
     'my_sync',
     'offer_relay_nonce',
     'remove_device',

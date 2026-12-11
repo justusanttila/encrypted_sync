@@ -930,4 +930,27 @@ class FakeBilling implements CloudBilling {
     subscriptions.addAll(_paid);
     plan = _paidPlan ?? plan;
   }
+
+  /// The purchases sent to [saveStorePurchase], in order.
+  final storePurchases = <StorePurchase>[];
+
+  /// What [saveStorePurchase] answers for a purchase id; saved when absent.
+  final storeAnswers = <String, StorePurchaseResult>{};
+
+  /// Thrown by [saveStorePurchase] while set, as when the cloud can't be
+  /// reached.
+  Exception? storeError;
+
+  /// What [storePlans] lists.
+  var storePlanList = <StorePlan>[];
+
+  @override
+  Future<StorePurchaseResult> saveStorePurchase(StorePurchase purchase) async {
+    storePurchases.add(purchase);
+    if (storeError case final error?) throw error;
+    return storeAnswers[purchase.id] ?? StorePurchaseResult.saved;
+  }
+
+  @override
+  Future<List<StorePlan>> storePlans() async => storePlanList;
 }

@@ -845,6 +845,109 @@ enum SyncPlan {
       values.where((plan) => plan.key == key).firstOrNull;
 }
 
+/// The app store a plan was bought in, by an app installed from it. A plan
+/// bought there is managed and cancelled there, not on the seller's page.
+enum PlanStore {
+  googlePlay('google_play'),
+  appStore('app_store');
+
+  const PlanStore(this.key);
+
+  final String key;
+
+  /// The store the server calls [key], or null for a plan from the seller.
+  static PlanStore? ofKey(String? key) =>
+      values.where((store) => store.key == key).firstOrNull;
+}
+
+/// A purchase the store reported to the app, for the server to look up in
+/// the store and keep for the account. [id] is Google Play's purchase token
+/// or the App Store's transaction id. [appId] is the package or bundle id
+/// the store sold it in.
+class StorePurchase {
+  const StorePurchase({
+    required this.store,
+    required this.appId,
+    required this.id,
+  });
+
+  final PlanStore store;
+  final String appId;
+  final String id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is StorePurchase &&
+      other.store == store &&
+      other.appId == appId &&
+      other.id == id;
+
+  @override
+  int get hashCode => Object.hash(store, appId, id);
+}
+
+/// What the server made of a [StorePurchase].
+enum StorePurchaseResult {
+  /// Kept for this account: its plan runs from now on.
+  saved,
+
+  /// Bought for another account, which still exists. The store account
+  /// bought it while signed in to that one.
+  taken,
+
+  /// The store doesn't know the purchase, or it is of nothing the server
+  /// sells.
+  unknown,
+}
+
+/// A plan the account pays for in an app store. Deleting the account
+/// doesn't end it: the store keeps charging until it is cancelled there.
+class StorePlan {
+  const StorePlan({
+    required this.plan,
+    required this.store,
+    required this.appId,
+    required this.productId,
+    this.activeUntil,
+    this.autoRenews = true,
+    this.trial = false,
+  });
+
+  final SyncPlan plan;
+  final PlanStore store;
+
+  /// The app it was bought in, whose store page manages it.
+  final String appId;
+  final String productId;
+  final DateTime? activeUntil;
+
+  /// False once cancelled: it runs to [activeUntil] and ends.
+  final bool autoRenews;
+  final bool trial;
+
+  @override
+  bool operator ==(Object other) =>
+      other is StorePlan &&
+      other.plan == plan &&
+      other.store == store &&
+      other.appId == appId &&
+      other.productId == productId &&
+      other.activeUntil == activeUntil &&
+      other.autoRenews == autoRenews &&
+      other.trial == trial;
+
+  @override
+  int get hashCode => Object.hash(
+    plan,
+    store,
+    appId,
+    productId,
+    activeUntil,
+    autoRenews,
+    trial,
+  );
+}
+
 /// The account's sync for one app: whether the app charges for it, whether
 /// this account may sync, and its subscription if it has had one. In an app
 /// with sharing, also whether sharing is paid and whether this account may
@@ -860,6 +963,7 @@ class SyncSubscription {
     this.trial = false,
     this.collabRequired = false,
     this.collab = true,
+    this.store,
   });
 
   /// An app whose sync is free, or a cloud that sells nothing.
@@ -897,6 +1001,10 @@ class SyncSubscription {
   /// needs it: the owner's plan covers everyone in a shared project.
   final bool collab;
 
+  /// The app store the plan was bought in, where it is managed; null for
+  /// one from the seller or [granted].
+  final PlanStore? store;
+
   @override
   bool operator ==(Object other) =>
       other is SyncSubscription &&
@@ -908,7 +1016,8 @@ class SyncSubscription {
       other.plan == plan &&
       other.trial == trial &&
       other.collabRequired == collabRequired &&
-      other.collab == collab;
+      other.collab == collab &&
+      other.store == store;
 
   @override
   int get hashCode => Object.hash(
@@ -921,6 +1030,7 @@ class SyncSubscription {
     trial,
     collabRequired,
     collab,
+    store,
   );
 }
 
