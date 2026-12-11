@@ -848,12 +848,15 @@ enum SyncPlan {
 /// The app store a plan was bought in, by an app installed from it. A plan
 /// bought there is managed and cancelled there, not on the seller's page.
 enum PlanStore {
-  googlePlay('google_play'),
-  appStore('app_store');
+  googlePlay('google_play', 'Google Play'),
+  appStore('app_store', 'App Store');
 
-  const PlanStore(this.key);
+  const PlanStore(this.key, this.title);
 
   final String key;
+
+  /// The store's name as people know it, the same in every language.
+  final String title;
 
   /// The store the server calls [key], or null for a plan from the seller.
   static PlanStore? ofKey(String? key) =>

@@ -32,6 +32,31 @@ enum StoreCheckoutStatus {
   failed,
 }
 
+/// The store's product id of [plan] in the app sold as [appId], such as
+/// `dev.anttila.slugger.sync`. The App Store wants product ids unique
+/// across the developer's apps, so each starts with its app's id; Google
+/// Play takes the same ids. The server's `STORE_PRODUCTS` maps them back
+/// to plans.
+String storeProductId(String appId, SyncPlan plan) => '$appId.${plan.key}';
+
+/// The store's page where the user cancels or changes a plan bought there:
+/// Google Play's subscription of [productId] in [appId] (with both given),
+/// or else the store's list of the user's subscriptions.
+Uri storeManagePage(PlanStore store, {String? appId, String? productId}) =>
+    switch (store) {
+      PlanStore.googlePlay => Uri.https(
+        'play.google.com',
+        '/store/account/subscriptions',
+        productId == null || appId == null
+            ? null
+            : {'sku': productId, 'package': appId},
+      ),
+      PlanStore.appStore => Uri.https(
+        'apps.apple.com',
+        '/account/subscriptions',
+      ),
+    };
+
 /// Buying a plan in the app store the app was installed from (Google Play
 /// or the App Store), which those stores require of the apps they sell.
 ///
@@ -107,6 +132,25 @@ class StoreCheckout extends ChangeNotifier {
       for (final MapEntry(key: plan, value: id) in products.entries)
         plan: ?_offer(response.productDetails, id),
     };
+  }
+
+  /// What each plan costs a year in the store, in the user's currency, as
+  /// the store writes it; a free trial doesn't count as the price.
+  Future<Map<SyncPlan, String>> prices() async => {
+    for (final MapEntry(key: plan, value: details)
+        in (await listings()).entries)
+      plan: _price(details),
+  };
+
+  static String _price(ProductDetails details) {
+    if (details is GooglePlayProductDetails) {
+      final offers = details.productDetails.subscriptionOfferDetails;
+      final index = details.subscriptionIndex;
+      if (offers != null && index != null) {
+        return offers[index].pricingPhases.last.formattedPrice;
+      }
+    }
+    return details.price;
   }
 
   /// Opens the store's sheet to buy [plan] for the signed-in account. The
