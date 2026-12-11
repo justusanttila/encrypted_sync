@@ -24,6 +24,7 @@ class SupabaseCloud
         CloudAppVersions,
         CloudAuth,
         CloudBilling,
+        CloudDeletedAccounts,
         CloudDirectory,
         CloudDocumentStore,
         CloudFileStore,
@@ -1225,6 +1226,10 @@ class SupabaseCloud
   // ---- Storage space ---------------------------------------------------------
 
   @override
+  Future<bool> accountDeleted(String accountId) async =>
+      await _rpc('account_deleted', {'p_user': accountId}) == true;
+
+  @override
   Future<int> minimumBuild() async {
     final build = await _rpc('minimum_build', {'p_app': appSchema});
     return (build as num?)?.toInt() ?? 0;
@@ -1277,6 +1282,7 @@ class SupabaseCloud
   /// the app's. Keys are each app's own, so their functions are the app's:
   /// a device approved for one app gets nothing that opens another's.
   static const _identityFunctions = {
+    'account_deleted',
     'answer_relay_key',
     'clear_relay_key',
     'minimum_build',

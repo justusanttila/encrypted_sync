@@ -564,6 +564,16 @@ abstract interface class CloudAppVersions {
   Future<int> minimumBuild();
 }
 
+/// Whether an account was deleted, for a device that lost the account's
+/// session and keeps its data apart from other accounts': a deletion can
+/// mean the data has nowhere left to sync, where a sign-out or a removed
+/// device does not.
+abstract interface class CloudDeletedAccounts {
+  /// Whether account [accountId] was deleted, from any device or app.
+  /// Needs no account. [CloudUnavailable] offline.
+  Future<bool> accountDeleted(String accountId);
+}
+
 /// Problem reports from testers' devices, read in the cloud's dashboard
 /// and never by the app.
 abstract interface class CloudProblemReports {
