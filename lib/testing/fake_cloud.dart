@@ -728,7 +728,7 @@ class FakeCloud
 /// Signs in without a server: [account] is whoever the test says. With
 /// [confirming] set, a new account waits for the code in [codes] (what the
 /// cloud would have emailed), and so does a password reset.
-class FakeAuth implements CloudAuth {
+class FakeAuth implements CloudAuth, CloudDeletedAccounts {
   FakeAuth([this.account]);
 
   @override
@@ -824,6 +824,15 @@ class FakeAuth implements CloudAuth {
   Future<void> deleteAccount() async {
     deleted.add(account!.id);
     account = null;
+  }
+
+  /// While set, [accountDeleted] fails as if the network were down.
+  bool offline = false;
+
+  @override
+  Future<bool> accountDeleted(String accountId) async {
+    if (offline) throw const CloudUnavailable('offline');
+    return deleted.contains(accountId);
   }
 }
 
