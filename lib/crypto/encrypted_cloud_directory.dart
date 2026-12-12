@@ -53,17 +53,17 @@ class EncryptedDirectory implements CloudDirectory {
     keys.observe(scripts: scripts);
     // Each title opens with its script's own key: read them all at once.
     await keys.openScriptKeys({
-      for (final s in scripts)
-        if (!s.isDeleted) s.id: ?SealedText.versionOf(s.title),
+      for (final s in scripts) s.id: ?SealedText.versionOf(s.title),
     });
     for (final s in scripts) {
-      final title = s.isDeleted
-          ? ''
-          : await _open(
-              s.title,
-              (version) => keys.scriptReadKey(s.id, version),
-              (version) => _scriptAad(s.id, version),
-            );
+      final opened = await _open(
+        s.title,
+        (version) => keys.scriptReadKey(s.id, version),
+        (version) => _scriptAad(s.id, version),
+      );
+      // A deleted script is listed whatever its title, which says what was
+      // last written there before the deletion (a story's deletion time).
+      final title = s.isDeleted ? opened ?? '' : opened;
       if (title == null) continue;
       listed.add(
         CloudScript(
@@ -144,6 +144,9 @@ class EncryptedDirectory implements CloudDirectory {
 
   @override
   Future<void> deleteScript(String id) => inner.deleteScript(id);
+
+  @override
+  Future<void> restoreScript(String id) => inner.restoreScript(id);
 
   /// Shares the project, certifies the new member with the owner's key,
   /// and gives them its keys when they have an account key already

@@ -90,6 +90,11 @@ abstract interface class CloudDirectory {
 
   Future<void> deleteScript(String id);
 
+  /// Brings a deleted script back, for a device that went on with it after
+  /// the deletion and sends it again. A log the server already dropped
+  /// starts again empty past its last position. Editors and owners.
+  Future<void> restoreScript(String id);
+
   /// Shares a project with the account at [email]; returns that account's
   /// id. Sharing again changes the role.
   Future<String> shareProject(String id, String email, CloudRole role);

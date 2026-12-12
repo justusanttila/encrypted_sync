@@ -224,6 +224,9 @@ class SupabaseCloud
   Future<void> deleteScript(String id) => _rpc('delete_script', {'p_id': id});
 
   @override
+  Future<void> restoreScript(String id) => _rpc('restore_script', {'p_id': id});
+
+  @override
   Future<String> shareProject(String id, String email, CloudRole role) async =>
       await _rpc('share_project', {
             'p_id': id,
