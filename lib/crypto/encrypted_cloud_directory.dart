@@ -145,6 +145,9 @@ class EncryptedDirectory implements CloudDirectory {
   @override
   Future<void> deleteScript(String id) => inner.deleteScript(id);
 
+  @override
+  Future<void> restoreScript(String id) => inner.restoreScript(id);
+
   /// Shares the project, certifies the new member with the owner's key,
   /// and gives them its keys when they have an account key already
   /// (otherwise the owner's device does once they have one; see

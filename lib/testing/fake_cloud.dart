@@ -12,6 +12,9 @@ class FakeScript {
   String projectId;
   String title;
   bool deleted = false;
+
+  /// When it was deleted, as the cloud's clock had it.
+  DateTime? deletedAt;
   final batches = <CommittedBatch>[];
   var lastPosition = 0;
 
@@ -53,6 +56,14 @@ class FakeScript {
 class FakeServer {
   final projects = <String, ({String title, bool deleted})>{};
   final scripts = <String, FakeScript>{};
+
+  /// Drops the logs of deleted scripts, as the server does a week after
+  /// the deletion.
+  void purgeDeleted() {
+    for (final script in scripts.values) {
+      if (script.deleted) script.batches.clear();
+    }
+  }
 
   /// The files kept beside each script, by script and name, as stored.
   final files = <String, Map<String, Uint8List>>{};
@@ -273,7 +284,7 @@ class FakeCloud
           role: server.roles[userId] ?? CloudRole.owner,
           lastPosition: s.lastPosition,
           updatedAt: s.updatedAt,
-          deletedAt: s.deleted ? DateTime(2026) : null,
+          deletedAt: s.deleted ? s.deletedAt ?? DateTime(2026) : null,
           resetPosition: s.resetPosition,
         ),
     ];
@@ -322,7 +333,22 @@ class FakeCloud
   }
 
   @override
-  Future<void> deleteScript(String id) async => _script(id).deleted = true;
+  Future<void> deleteScript(String id) async => _script(id)
+    ..deleted = true
+    ..deletedAt = server.now();
+
+  @override
+  Future<void> restoreScript(String id) async {
+    _check();
+    final script = server.scripts[id];
+    if (script == null) throw CloudNotFound('no script $id');
+    if (!script.deleted) return;
+    script
+      ..deleted = false
+      ..deletedAt = null
+      ..updatedAt = server.now();
+    if (script.batches.isEmpty) script.prunedThrough = 0;
+  }
 
   @override
   Future<int> minimumBuild() async {
