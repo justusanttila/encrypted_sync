@@ -39,6 +39,11 @@ enum StoreCheckoutStatus {
 /// to plans.
 String storeProductId(String appId, SyncPlan plan) => '$appId.${plan.key}';
 
+/// The store's product id of extra space in the app sold as [appId]: one
+/// subscription of 5 GB, in a subscription group of its own so it runs
+/// beside the plan rather than replacing it.
+String storeSpaceProductId(String appId) => '$appId.space';
+
 /// The store's page where the user cancels or changes a plan bought there:
 /// Google Play's subscription of [productId] in [appId] (with both given),
 /// or else the store's list of the user's subscriptions.
@@ -77,6 +82,7 @@ class StoreCheckout extends ChangeNotifier {
     required this.appId,
     required this.products,
     required this.accountId,
+    this.spaceProduct,
     this.purchases,
   });
 
@@ -86,6 +92,11 @@ class StoreCheckout extends ChangeNotifier {
   /// The package or bundle id the app is sold under.
   final String appId;
   final Map<SyncPlan, String> products;
+
+  /// The store's id of extra space in this app ([storeSpaceProductId]), or
+  /// null where the store doesn't sell it. It runs beside a plan, so
+  /// buying a plan never replaces it, nor it a plan.
+  final String? spaceProduct;
 
   /// The signed-in account's id, a UUID, or null when signed out.
   final String? Function() accountId;
@@ -165,7 +176,7 @@ class StoreCheckout extends ChangeNotifier {
     final details = _offer(response.productDetails, id);
     if (details == null) throw CloudInvalid('The store has no $id');
     final replaced = _owned.entries
-        .where((owned) => owned.key != id)
+        .where((owned) => owned.key != id && owned.key != spaceProduct)
         .map((owned) => owned.value)
         .firstOrNull;
     final PurchaseParam param = store == PlanStore.googlePlay
@@ -184,6 +195,40 @@ class StoreCheckout extends ChangeNotifier {
     if (!await _store.buyNonConsumable(purchaseParam: param)) {
       _set(StoreCheckoutStatus.idle);
     }
+  }
+
+  /// Opens the store's sheet to buy 5 GB of extra space for the signed-in
+  /// account. The answer comes through [status]; the space counts while a
+  /// plan runs.
+  Future<void> buySpace() async {
+    start();
+    final account = accountId();
+    if (account == null) throw const CloudAccessDenied('Not signed in');
+    final id = spaceProduct;
+    if (id == null) throw const CloudInvalid('No extra space in this store');
+    final response = await _store.queryProductDetails({id});
+    final details = _offer(response.productDetails, id);
+    if (details == null) throw CloudInvalid('The store has no $id');
+    final PurchaseParam param = store == PlanStore.googlePlay
+        ? GooglePlayPurchaseParam(
+            productDetails: details,
+            applicationUserName: account,
+          )
+        : PurchaseParam(productDetails: details, applicationUserName: account);
+    _set(StoreCheckoutStatus.pending);
+    if (!await _store.buyNonConsumable(purchaseParam: param)) {
+      _set(StoreCheckoutStatus.idle);
+    }
+  }
+
+  /// What extra space costs a year in the store, as the store writes it,
+  /// or null where the store doesn't offer it.
+  Future<String?> spacePrice() async {
+    final id = spaceProduct;
+    if (id == null) return null;
+    final response = await _store.queryProductDetails({id});
+    final details = _offer(response.productDetails, id);
+    return details == null ? null : _price(details);
   }
 
   /// Asks the store for the plans bought with its account, as on a new
