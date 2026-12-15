@@ -13,6 +13,9 @@ class FakeScript {
   String title;
   bool deleted = false;
 
+  /// Whether it is a production plan, which producers write.
+  bool production = false;
+
   /// When it was deleted, as the cloud's clock had it.
   DateTime? deletedAt;
   final batches = <CommittedBatch>[];
@@ -281,7 +284,7 @@ class FakeCloud
           id: s.id,
           title: s.title,
           projectId: s.projectId,
-          role: server.roles[userId] ?? CloudRole.owner,
+          role: scriptRole(s),
           lastPosition: s.lastPosition,
           updatedAt: s.updatedAt,
           deletedAt: s.deleted ? s.deletedAt ?? DateTime(2026) : null,
@@ -297,15 +300,39 @@ class FakeCloud
   }
 
   @override
-  Future<void> addScript(String id, String projectId, String title) async {
+  Future<void> addScript(
+    String id,
+    String projectId,
+    String title, {
+    bool production = false,
+  }) async {
     _check();
+    final role = server.roles[userId] ?? CloudRole.owner;
+    if (!role.atLeast(production ? CloudRole.producer : CloudRole.editor)) {
+      throw CloudAccessDenied('$userId may not add files');
+    }
     final existing = server.scripts[id];
     if (existing != null) {
       if (existing.deleted) throw CloudGone('script $id was deleted');
+      if (production && !existing.production) {
+        if (!scriptRole(existing).atLeast(CloudRole.editor)) {
+          throw CloudAccessDenied('$userId may not write $id');
+        }
+        existing.production = true;
+      }
       return;
     }
     server.scripts[id] = FakeScript(id, projectId, title)
+      ..production = production
       ..updatedAt = server.now();
+  }
+
+  /// This account's role in [script], as the cloud's `script_role` gives
+  /// it: a producer edits plans and views the rest.
+  CloudRole scriptRole(FakeScript script) {
+    final role = server.roles[userId] ?? CloudRole.owner;
+    if (role != CloudRole.producer) return role;
+    return script.production ? CloudRole.editor : CloudRole.viewer;
   }
 
   @override
@@ -474,7 +501,7 @@ class FakeCloud
           framingVersion: framingVersion,
           changeVersion: changeVersion,
           payload: payload,
-          byViewer: server.roles[userId] == CloudRole.viewer,
+          byViewer: scriptRole(script) == CloudRole.viewer,
         ),
       );
     }

@@ -107,11 +107,16 @@ class EncryptedDirectory implements CloudDirectory {
   }
 
   @override
-  Future<void> addScript(String id, String projectId, String title) async {
+  Future<void> addScript(
+    String id,
+    String projectId,
+    String title, {
+    bool production = false,
+  }) async {
     if (!keys.isUnlocked) {
       throw const CloudLocked('The account key is not on this device');
     }
-    await inner.addScript(id, projectId, '');
+    await inner.addScript(id, projectId, '', production: production);
     await renameScript(id, title);
   }
 

@@ -6,6 +6,12 @@ enum CloudRole {
   /// Reads the script and keeps a checkpoint; writes nothing.
   viewer,
 
+  /// A project member who writes its production plans and reads its other
+  /// files as a viewer does (Slugger). The cloud gives them the role their
+  /// files allow: editor of a plan, viewer of the rest; only the project
+  /// and its people show them as producer.
+  producer,
+
   /// Also writes the script: registers its devices and commits changes.
   editor,
 
@@ -16,9 +22,11 @@ enum CloudRole {
 
   static CloudRole parse(String name) => switch (name) {
     'viewer' => viewer,
+    'producer' => producer,
     'editor' => editor,
     'owner' => owner,
-    _ => throw FormatException('Unknown role: $name'),
+    // A role a newer cloud added: read only, which is always safe.
+    _ => viewer,
   };
 }
 

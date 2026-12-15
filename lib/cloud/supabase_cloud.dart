@@ -200,10 +200,16 @@ class SupabaseCloud
       _rpc('claim_project', {'p_id': id, 'p_title': title});
 
   @override
-  Future<void> addScript(String id, String projectId, String title) => _rpc(
-    'add_script',
-    {'p_id': id, 'p_project': projectId, 'p_title': title},
-  );
+  Future<void> addScript(
+    String id,
+    String projectId,
+    String title, {
+    bool production = false,
+  }) => _rpc(production ? 'add_production_plan' : 'add_script', {
+    'p_id': id,
+    'p_project': projectId,
+    'p_title': title,
+  });
 
   @override
   Future<void> renameProject(String id, String title) =>
