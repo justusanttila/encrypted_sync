@@ -506,8 +506,13 @@ class KeyedCloud extends FakeCloud {
   }
 
   @override
-  Future<void> addScript(String id, String projectId, String title) async {
-    await super.addScript(id, projectId, title);
+  Future<void> addScript(
+    String id,
+    String projectId,
+    String title, {
+    bool production = false,
+  }) async {
+    await super.addScript(id, projectId, title, production: production);
     keyServer.scripts.putIfAbsent(id, () => FakeKeyScript(projectId));
   }
 

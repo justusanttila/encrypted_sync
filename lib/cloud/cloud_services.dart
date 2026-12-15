@@ -77,7 +77,15 @@ abstract interface class CloudDirectory {
 
   /// Adds a local script to a cloud project, under its local id. Editors
   /// and owners; adding it again does nothing.
-  Future<void> addScript(String id, String projectId, String title);
+  ///
+  /// A [production] plan (Slugger) is marked as one, which lets the
+  /// project's producers write it; producers may add one too.
+  Future<void> addScript(
+    String id,
+    String projectId,
+    String title, {
+    bool production = false,
+  });
 
   Future<void> renameProject(String id, String title);
 
