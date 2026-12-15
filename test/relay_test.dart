@@ -141,9 +141,9 @@ void main() {
       final keyring = await phone();
       await relay();
       expect(
-        () =>
-            approval(keyring)
-                .approve(relays.pairings[('alice', 'slugger')]!['box']!),
+        () => approval(
+          keyring,
+        ).approve(relays.pairings[('alice', 'slugger')]!['box']!),
         throwsStateError,
       );
     });

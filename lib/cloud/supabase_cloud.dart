@@ -235,10 +235,11 @@ class SupabaseCloud
   @override
   Future<String> shareProject(String id, String email, CloudRole role) async =>
       await _rpc('share_project', {
-        'p_id': id,
-        'p_email': email,
-        'p_role': role.name,
-      }) as String;
+            'p_id': id,
+            'p_email': email,
+            'p_role': role.name,
+          })
+          as String;
 
   @override
   Future<void> revokeProject(String id, String userId) =>
@@ -442,13 +443,15 @@ class SupabaseCloud
     String? certificate,
     String? appVersion,
   }) => _call(() async {
-    final answer = await _rpc('register_device', {
-      'p_device': deviceId,
-      'p_platform': platform.name,
-      'p_public_key': publicKey,
-      'p_certificate': certificate,
-      'p_app_version': ?appVersion,
-    }) as Map<String, dynamic>;
+    final answer =
+        await _rpc('register_device', {
+              'p_device': deviceId,
+              'p_platform': platform.name,
+              'p_public_key': publicKey,
+              'p_certificate': certificate,
+              'p_app_version': ?appVersion,
+            })
+            as Map<String, dynamic>;
     return DeviceRegistration(
       number: answer['number'] as int,
       revived: answer['revived'] as bool? ?? false,
@@ -1029,14 +1032,16 @@ class SupabaseCloud
     DevicePlatform platform, {
     String? appVersion,
   }) => _call(() async {
-    final answer = await _identity.rpc<Object?>(
-      'register_device',
-      params: {
-        'p_device': deviceId,
-        'p_platform': platform.name,
-        'p_app_version': ?appVersion,
-      },
-    ) as Map<String, dynamic>;
+    final answer =
+        await _identity.rpc<Object?>(
+              'register_device',
+              params: {
+                'p_device': deviceId,
+                'p_platform': platform.name,
+                'p_app_version': ?appVersion,
+              },
+            )
+            as Map<String, dynamic>;
     return DeviceRegistration(
       number: answer['number'] as int,
       revived: answer['revived'] as bool? ?? false,

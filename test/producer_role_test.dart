@@ -25,9 +25,7 @@ void main() {
 
     server.roles['bob'] = CloudRole.producer;
     final producer = FakeCloud(server, 'bob');
-    final roles = {
-      for (final s in await producer.scripts()) s.id: s.role,
-    };
+    final roles = {for (final s in await producer.scripts()) s.id: s.role};
     expect(roles, {'pilot': CloudRole.viewer, 'plan': CloudRole.editor});
 
     await expectLater(
