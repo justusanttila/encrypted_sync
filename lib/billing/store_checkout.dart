@@ -39,10 +39,23 @@ enum StoreCheckoutStatus {
 /// to plans.
 String storeProductId(String appId, SyncPlan plan) => '$appId.${plan.key}';
 
-/// The store's product id of extra space in the app sold as [appId]: one
-/// subscription of 5 GB, in a subscription group of its own so it runs
-/// beside the plan rather than replacing it.
-String storeSpaceProductId(String appId) => '$appId.space';
+/// The sizes of extra space a store sells, in GB. A store can't sell one
+/// subscription twice, so instead of units it sells tiers, in a
+/// subscription group of their own: one runs beside the plan, and moving
+/// between them replaces the tier.
+const storeSpaceTiers = [5, 10, 20];
+
+/// The store's product id of [gb] of extra space in the app sold as
+/// [appId]: `<app id>.space` for 5 GB, `<app id>.space10` and
+/// `<app id>.space20` for the larger tiers. The server's `STORE_PRODUCTS`
+/// maps them to the plans `space`, `space_10` and `space_20`.
+String storeSpaceProductId(String appId, [int gb = 5]) =>
+    gb == 5 ? '$appId.space' : '$appId.space$gb';
+
+/// Every tier of extra space in the app sold as [appId], by size in GB.
+Map<int, String> storeSpaceProducts(String appId) => {
+  for (final gb in storeSpaceTiers) gb: storeSpaceProductId(appId, gb),
+};
 
 /// The store's page where the user cancels or changes a plan bought there:
 /// Google Play's subscription of [productId] in [appId] (with both given),
@@ -82,7 +95,7 @@ class StoreCheckout extends ChangeNotifier {
     required this.appId,
     required this.products,
     required this.accountId,
-    this.spaceProduct,
+    this.spaceProducts = const {},
     this.purchases,
   });
 
@@ -93,10 +106,13 @@ class StoreCheckout extends ChangeNotifier {
   final String appId;
   final Map<SyncPlan, String> products;
 
-  /// The store's id of extra space in this app ([storeSpaceProductId]), or
-  /// null where the store doesn't sell it. It runs beside a plan, so
-  /// buying a plan never replaces it, nor it a plan.
-  final String? spaceProduct;
+  /// The tiers of extra space this app sells in the store, by size in GB
+  /// ([storeSpaceProducts]); empty where it sells none. A tier runs beside
+  /// a plan, so buying a plan never replaces it, nor it a plan; buying
+  /// another tier replaces the one running.
+  final Map<int, String> spaceProducts;
+
+  bool _isSpace(String productId) => spaceProducts.containsValue(productId);
 
   /// The signed-in account's id, a UUID, or null when signed out.
   final String? Function() accountId;
@@ -176,7 +192,7 @@ class StoreCheckout extends ChangeNotifier {
     final details = _offer(response.productDetails, id);
     if (details == null) throw CloudInvalid('The store has no $id');
     final replaced = _owned.entries
-        .where((owned) => owned.key != id && owned.key != spaceProduct)
+        .where((owned) => owned.key != id && !_isSpace(owned.key))
         .map((owned) => owned.value)
         .firstOrNull;
     final PurchaseParam param = store == PlanStore.googlePlay
@@ -197,22 +213,41 @@ class StoreCheckout extends ChangeNotifier {
     }
   }
 
-  /// Opens the store's sheet to buy 5 GB of extra space for the signed-in
-  /// account. The answer comes through [status]; the space counts while a
-  /// plan runs.
-  Future<void> buySpace() async {
+  /// Opens the store's sheet to buy the [gb] tier of extra space for the
+  /// signed-in account, in place of a tier it has. The answer comes through
+  /// [status]; the space counts while a plan runs. On Google Play a larger
+  /// tier is charged for the rest of the period now and a smaller one
+  /// starts at the next renewal; the App Store does the same within the
+  /// subscription group by itself.
+  Future<void> buySpace(int gb) async {
     start();
     final account = accountId();
     if (account == null) throw const CloudAccessDenied('Not signed in');
-    final id = spaceProduct;
-    if (id == null) throw const CloudInvalid('No extra space in this store');
+    final id = spaceProducts[gb];
+    if (id == null) throw CloudInvalid('No $gb GB of space in this store');
     final response = await _store.queryProductDetails({id});
     final details = _offer(response.productDetails, id);
     if (details == null) throw CloudInvalid('The store has no $id');
+    final replaced = _owned.entries
+        .where((owned) => owned.key != id && _isSpace(owned.key))
+        .firstOrNull;
+    final replacedGb = replaced == null
+        ? null
+        : spaceProducts.entries
+              .firstWhere((tier) => tier.value == replaced.key)
+              .key;
     final PurchaseParam param = store == PlanStore.googlePlay
         ? GooglePlayPurchaseParam(
             productDetails: details,
             applicationUserName: account,
+            changeSubscriptionParam: replaced == null
+                ? null
+                : ChangeSubscriptionParam(
+                    oldPurchaseDetails: replaced.value,
+                    replacementMode: gb > replacedGb!
+                        ? ReplacementMode.chargeProratedPrice
+                        : ReplacementMode.deferred,
+                  ),
           )
         : PurchaseParam(productDetails: details, applicationUserName: account);
     _set(StoreCheckoutStatus.pending);
@@ -221,14 +256,18 @@ class StoreCheckout extends ChangeNotifier {
     }
   }
 
-  /// What extra space costs a year in the store, as the store writes it,
-  /// or null where the store doesn't offer it.
-  Future<String?> spacePrice() async {
-    final id = spaceProduct;
-    if (id == null) return null;
-    final response = await _store.queryProductDetails({id});
-    final details = _offer(response.productDetails, id);
-    return details == null ? null : _price(details);
+  /// What each tier of extra space costs a year in the store, as the store
+  /// writes it, by size in GB; a tier the store doesn't offer is left out.
+  Future<Map<int, String>> spacePrices() async {
+    if (spaceProducts.isEmpty) return const {};
+    final response = await _store.queryProductDetails(
+      spaceProducts.values.toSet(),
+    );
+    return {
+      for (final MapEntry(key: gb, value: id) in spaceProducts.entries)
+        if (_offer(response.productDetails, id) case final details?)
+          gb: _price(details),
+    };
   }
 
   /// Asks the store for the plans bought with its account, as on a new

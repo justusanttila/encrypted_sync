@@ -24,6 +24,7 @@ void main() {
         SyncPlan.sluggerCollab: 'slugger_collab',
       },
       accountId: () => _account,
+      spaceProducts: storeSpaceProducts('dev.anttila.slugger'),
       purchases: store,
     );
   });
@@ -131,6 +132,25 @@ void main() {
       SyncPlan.sluggerCollab: '€24',
     });
   });
+
+  test(
+    'extra space is sold in three tiers, each a product of its own',
+    () async {
+      expect(storeSpaceProducts('dev.anttila.slugger'), {
+        5: 'dev.anttila.slugger.space',
+        10: 'dev.anttila.slugger.space10',
+        20: 'dev.anttila.slugger.space20',
+      });
+      expect(await checkout.spacePrices(), {5: '€24', 10: '€24', 20: '€24'});
+
+      await checkout.buySpace(10);
+      expect(
+        store.bought.single.productDetails.id,
+        'dev.anttila.slugger.space10',
+      );
+      await expectLater(checkout.buySpace(15), throwsA(isA<CloudInvalid>()));
+    },
+  );
 
   test('a cancelled sheet leaves nothing under way', () async {
     checkout.start();
