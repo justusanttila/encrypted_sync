@@ -19,7 +19,7 @@ dependencies:
   # X25519, XChaCha20-Poly1305, Argon2id (lib/crypto/).
   cryptography: ^2.7.0
   # The device keychain, for the account's keys.
-  flutter_secure_storage: ^10.0.0
+  flutter_secure_storage: ^11.2.0
   in_app_purchase: ^3.3.2
   in_app_purchase_android: ^0.5.5
 
