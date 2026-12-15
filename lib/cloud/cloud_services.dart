@@ -543,6 +543,14 @@ abstract interface class CloudBilling {
   /// [plan] keeps it. Refresh the subscription after either.
   Future<Uri?> checkoutPlan(SyncPlan plan, {Uri? returnUrl});
 
+  /// Sets the account's extra space to [units] of 5 GB each, sold beside a
+  /// plan that syncs and only counting while one runs. A checkout page to
+  /// open in the browser when the account has none yet; null when the
+  /// running extra space was changed at once (the difference is charged or
+  /// credited to its card), or ends at its period's end for 0. Refresh the
+  /// subscription after either.
+  Future<Uri?> buySpace(int units, {Uri? returnUrl});
+
   /// The plans the account pays for, which deleting the account ends.
   Future<List<PaidPlan>> paidPlans();
 
@@ -570,6 +578,11 @@ abstract interface class CloudBilling {
 abstract interface class CloudStorageSpace {
   /// How much of the account's space is used, every app's together.
   Future<CloudStorageUse> storageUse();
+
+  /// The account's own scripts in this app that take the most space,
+  /// largest first, for choosing what to delete. Deleted scripts are left
+  /// out: they no longer count.
+  Future<List<CloudScriptSize>> largestScripts({int limit = 20});
 
   /// Asks for script [scriptId]'s log to be archived at the cloud's next
   /// nightly run, for one no device of the account keeps. Its batches stay

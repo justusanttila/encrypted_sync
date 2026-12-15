@@ -100,6 +100,13 @@ class FakeServer {
     quota: 1024 * 1024 * 1024,
   );
 
+  /// What [CloudStorageSpace.largestScripts] lists, largest first.
+  var scriptSizes = <CloudScriptSize>[];
+
+  /// While set, new pictures are refused: the owner's space is past where
+  /// pictures stop.
+  bool picturesFull = false;
+
   /// While set, new batches are refused: too many in the last minute.
   bool busy = false;
 
@@ -387,6 +394,12 @@ class FakeCloud
   Future<CloudStorageUse> storageUse() async {
     _check();
     return server.storageUse;
+  }
+
+  @override
+  Future<List<CloudScriptSize>> largestScripts({int limit = 20}) async {
+    _check();
+    return server.scriptSizes.take(limit).toList();
   }
 
   @override
@@ -732,7 +745,11 @@ class FakeCloud
   @override
   Future<void> putFile(String scriptId, String name, Uint8List bytes) async {
     _script(scriptId);
-    server.files.putIfAbsent(scriptId, () => {}).putIfAbsent(name, () => bytes);
+    if (server.files[scriptId]?.containsKey(name) ?? false) return;
+    if (server.picturesFull) {
+      throw const CloudFull('Pictures stop at 90% of the space');
+    }
+    server.files.putIfAbsent(scriptId, () => {})[name] = bytes;
   }
 
   @override
@@ -960,6 +977,16 @@ class FakeBilling implements CloudBilling {
     return changing
         ? null
         : Uri.parse('https://polar.test/checkout/${plan.key}');
+  }
+
+  /// The extra space bought, in units of 5 GB; [buySpace] sets it.
+  var spaceUnits = 0;
+
+  @override
+  Future<Uri?> buySpace(int units, {Uri? returnUrl}) async {
+    final first = spaceUnits == 0 && units > 0;
+    spaceUnits = units;
+    return first ? Uri.parse('https://polar.test/checkout/space') : null;
   }
 
   @override

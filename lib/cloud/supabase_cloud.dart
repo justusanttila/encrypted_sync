@@ -976,11 +976,23 @@ class SupabaseCloud
         } on StorageException catch (error) {
           // Names are never reused for other bytes: one already there is
           // this file.
-          if (error.statusCode != '409' &&
-              !error.message.toLowerCase().contains('duplicate') &&
-              !error.message.toLowerCase().contains('already exists')) {
-            rethrow;
+          if (error.statusCode == '409' ||
+              error.message.toLowerCase().contains('duplicate') ||
+              error.message.toLowerCase().contains('already exists')) {
+            return;
           }
+          // Storage answers every refused upload alike; the owner's space
+          // being past where pictures stop is told apart, so the app can
+          // say so rather than retry.
+          if (error.statusCode == '403' &&
+              await _app.rpc<bool?>(
+                    'file_fits',
+                    params: {'p_script': scriptId, 'p_bytes': bytes.length},
+                  ) ==
+                  false) {
+            throw const CloudFull('Pictures stop at 90% of the space');
+          }
+          rethrow;
         }
       });
 
@@ -1189,6 +1201,16 @@ class SupabaseCloud
   }
 
   @override
+  Future<Uri?> buySpace(int units, {Uri? returnUrl}) async {
+    final url = await _billing({
+      'action': 'space',
+      'units': units,
+      'returnUrl': ?returnUrl?.toString(),
+    });
+    return url == null ? null : Uri.parse(url as String);
+  }
+
+  @override
   Future<List<PaidPlan>> paidPlans() async {
     final rows = await _rows(_rpc('my_paid_plans', {}));
     return [
@@ -1297,7 +1319,41 @@ class SupabaseCloud
   }
 
   @override
-  Future<CloudStorageUse> storageUse() async {
+  Future<CloudStorageUse> storageUse() => _call(() async {
+    List<dynamic> rows;
+    try {
+      rows = await _identity.rpc<List<dynamic>>('my_space');
+    } on PostgrestException catch (error) {
+      // A server from before plans had their own space: the app's
+      // my_storage still says what is used.
+      if (error.code != 'PGRST202') rethrow;
+      return _oldStorageUse();
+    }
+    final row = rows.isEmpty
+        ? const <String, Object?>{}
+        : rows.first as Map<String, Object?>;
+    int read(String key) => (row[key] as num?)?.toInt() ?? 0;
+    return CloudStorageUse(
+      activeBytes: read('active_bytes'),
+      activeQuota: _activeQuota,
+      usedBytes: read('used_bytes'),
+      quota: read('quota'),
+      pictureLimit: read('picture_limit'),
+      textBytes: read('text_bytes'),
+      fileBytes: read('file_bytes'),
+      extraUnits: read('extra_units'),
+      keptUntil: switch (row['kept_until']) {
+        final String until => DateTime.parse(until),
+        _ => null,
+      },
+    );
+  });
+
+  /// Where idle logs start going to the archive sooner
+  /// (identity.active_quota()); no longer a limit anyone meets.
+  static const _activeQuota = 100 * 1024 * 1024;
+
+  Future<CloudStorageUse> _oldStorageUse() async {
     final rows = await _rpc('my_storage', const {}) as List;
     final row = rows.isEmpty
         ? const <String, Object?>{}
@@ -1309,6 +1365,18 @@ class SupabaseCloud
       usedBytes: read('used'),
       quota: read('quota'),
     );
+  }
+
+  @override
+  Future<List<CloudScriptSize>> largestScripts({int limit = 20}) async {
+    final rows = await _rows(_rpc('my_script_sizes', {'p_limit': limit}));
+    return [
+      for (final row in rows)
+        CloudScriptSize(
+          scriptId: row['script_id'] as String,
+          bytes: (row['bytes'] as num?)?.toInt() ?? 0,
+        ),
+    ];
   }
 
   @override
@@ -1350,6 +1418,7 @@ class SupabaseCloud
     'my_display_name',
     'my_paid_plans',
     'my_plan',
+    'my_space',
     'my_relay_pairings',
     'my_store_plans',
     'my_sync',

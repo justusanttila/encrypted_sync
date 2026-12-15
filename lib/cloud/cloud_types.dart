@@ -715,6 +715,11 @@ class CloudStorageUse {
     required this.activeQuota,
     required this.usedBytes,
     required this.quota,
+    this._pictureLimit,
+    this._textBytes,
+    this.fileBytes = 0,
+    this.extraUnits = 0,
+    this.keptUntil,
   });
 
   /// The live change log, in the cloud's database: what syncs now.
@@ -723,20 +728,57 @@ class CloudStorageUse {
 
   /// Everything the account keeps, the live log included.
   final int usedBytes;
+
+  /// The account's space: its plan's, with any extra space bought.
   final int quota;
+
+  /// Where pictures stop: past it new pictures stay on the device, while
+  /// text keeps syncing until text alone fills [quota]. 90% of the space.
+  int get pictureLimit => _pictureLimit ?? quota * 9 ~/ 10;
+  final int? _pictureLimit;
+
+  /// What the account's text takes (live logs, archives, snapshots), and
+  /// what its pictures take; together they are [usedBytes].
+  int get textBytes => _textBytes ?? usedBytes - fileBytes;
+  final int? _textBytes;
+  final int fileBytes;
+
+  /// How many units of extra space (5 GB each) the account has bought.
+  final int extraUnits;
+
+  /// When an account whose plan ended loses its cloud copy, a year after
+  /// the plan ended; null while a plan runs. Devices keep their copies.
+  final DateTime? keptUntil;
 
   /// Whether the live log is nearly full, though the space as a whole has
   /// room: older logs go to the archive at night and free it.
   bool get activeNearlyFull => activeBytes >= activeQuota * 0.9;
 
-  bool get nearlyFull => usedBytes >= quota * 0.9;
+  /// Whether the space is 80% used: the apps warn before pictures stop.
+  bool get nearlyFull => quota > 0 && usedBytes >= quota * 0.8;
 
-  /// The larger of the two shares used, from 0 to 1.
+  /// Whether new pictures are refused: the space is 90% used.
+  bool get picturesStopped => quota > 0 && usedBytes >= pictureLimit;
+
+  /// Whether text is refused too: text alone fills the space. Nothing new
+  /// syncs until something is deleted or space is added.
+  bool get full => quota > 0 && textBytes >= quota;
+
+  /// The share of the space used, from 0 to 1.
   double get fullness => [
-    if (activeQuota > 0) activeBytes / activeQuota,
     if (quota > 0) usedBytes / quota,
     0.0,
   ].reduce((a, b) => a > b ? a : b).clamp(0.0, 1.0);
+}
+
+/// How much space one of the account's scripts takes in the cloud, every
+/// copy of it together (log, archives, snapshots, pictures), for a list of
+/// what to delete to free space.
+class CloudScriptSize {
+  const CloudScriptSize({required this.scriptId, required this.bytes});
+
+  final String scriptId;
+  final int bytes;
 }
 
 sealed class CloudException implements Exception {
