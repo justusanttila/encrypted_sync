@@ -359,6 +359,28 @@ class ReportingDevice {
   final String? os;
 }
 
+/// One line of a detailed sync log: when the device logged it, the script
+/// it is about if any, and what happened, in ids and numbers only.
+class SyncLogLine {
+  const SyncLogLine({required this.at, required this.line, this.scriptId});
+
+  /// The most lines one call files.
+  static const maxPerCall = 500;
+
+  /// The longest line the cloud keeps; longer ones are cut.
+  static const maxLength = 1000;
+
+  final DateTime at;
+  final String line;
+  final String? scriptId;
+
+  Map<String, Object?> toJson() => {
+    'at': at.toUtc().toIso8601String(),
+    'script': scriptId,
+    'line': line.length > maxLength ? line.substring(0, maxLength) : line,
+  };
+}
+
 /// A device kept when the account key is replaced: the new key sealed to
 /// the device's own key, and that key certified with the new one.
 typedef KeptDevice = ({String sealedKey, String certificate});
