@@ -618,6 +618,20 @@ abstract interface class CloudProblemReports {
   Future<void> sendProblemReport(ReportingDevice device, ProblemReport report);
 }
 
+/// An app's detailed sync log: what a device's sync did, sent only after
+/// its user turned the log on and accepted its terms, for the developer to
+/// read in the cloud. Never read by the app.
+abstract interface class CloudSyncLogs {
+  /// Files [lines] (at most [SyncLogLine.maxPerCall]) from [device], whose
+  /// user accepted version [termsVersion] of the log's terms. [CloudBusy]
+  /// when the device sent too many this hour.
+  Future<void> sendSyncLog(
+    ReportingDevice device, {
+    required int termsVersion,
+    required List<SyncLogLine> lines,
+  });
+}
+
 /// One joined live channel.
 abstract interface class LiveChannel {
   /// What the other devices send; never this device's own. Ends with an
