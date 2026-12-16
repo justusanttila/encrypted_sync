@@ -289,6 +289,11 @@ abstract interface class CloudFileStore {
 
   /// Removes the file; one already gone is no error.
   Future<void> removeFile(String scriptId, String name);
+
+  /// The names of [scriptId]'s files in [folder] (a name's part before its
+  /// last `/`), each without the folder, in no particular order: for files
+  /// no list in the script's log names, such as copies of it kept by date.
+  Future<List<String>> listFiles(String scriptId, String folder);
 }
 
 /// A script's durable log of CRDT change batches, its snapshot baselines,

@@ -1017,6 +1017,27 @@ class SupabaseCloud
     await _client.storage.from(_files).remove([_filePath(scriptId, name)]);
   });
 
+  @override
+  Future<List<String>> listFiles(String scriptId, String folder) =>
+      _call(() async {
+        const page = 1000;
+        final names = <String>[];
+        for (var offset = 0; ; offset += page) {
+          final objects = await _client.storage
+              .from(_files)
+              .list(
+                path: _filePath(scriptId, folder),
+                searchOptions: SearchOptions(limit: page, offset: offset),
+              );
+          // A folder inside the folder is listed with no id.
+          names.addAll([
+            for (final object in objects)
+              if (object.id != null) object.name,
+          ]);
+          if (objects.length < page) return names;
+        }
+      });
+
   static String _filePath(String scriptId, String name) => '$scriptId/$name';
 
   // ---- Problem reports ------------------------------------------------------

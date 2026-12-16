@@ -765,6 +765,18 @@ class FakeCloud
   }
 
   @override
+  Future<List<String>> listFiles(String scriptId, String folder) async {
+    _check();
+    final prefix = '$folder/';
+    return [
+      for (final name in server.files[scriptId]?.keys ?? const <String>[])
+        if (name.startsWith(prefix) &&
+            !name.substring(prefix.length).contains('/'))
+          name.substring(prefix.length),
+    ];
+  }
+
+  @override
   Future<LiveChannel> join(String scriptId, {required String deviceId}) async {
     _script(scriptId);
     if (server.refuseLive) throw const CloudBusy('too many connections');
