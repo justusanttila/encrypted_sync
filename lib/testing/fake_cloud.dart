@@ -71,6 +71,14 @@ class FakeServer {
   /// The files kept beside each script, by script and name, as stored.
   final files = <String, Map<String, Uint8List>>{};
 
+  /// Each account's personal files, by `<account>/<project>/<name>`, as
+  /// stored.
+  final personal = <String, Uint8List>{};
+
+  /// What each account has seen of each script, by script and account, as
+  /// stored.
+  final seen = <String, Map<String, CloudSeen>>{};
+
   /// Accounts whose access was taken back.
   final revoked = <String>{};
 
@@ -244,6 +252,8 @@ class FakeCloud
         CloudDirectory,
         CloudDocumentStore,
         CloudFileStore,
+        CloudPersonalStore,
+        CloudSeenStore,
         CloudStorageSpace,
         LiveCollaborationTransport {
   FakeCloud(this.server, this.userId);
@@ -759,9 +769,80 @@ class FakeCloud
   }
 
   @override
+  Future<CloudSeen?> seenRecord(String scriptId) async {
+    _script(scriptId);
+    return server.seen[scriptId]?[userId];
+  }
+
+  @override
+  Future<int?> putSeen(
+    String scriptId,
+    Uint8List record, {
+    required int over,
+  }) async {
+    _script(scriptId);
+    final records = server.seen.putIfAbsent(scriptId, () => {});
+    if ((records[userId]?.version ?? 0) != over) return null;
+    records[userId] = CloudSeen(record, over + 1);
+    return over + 1;
+  }
+
+  @override
   Future<void> removeFile(String scriptId, String name) async {
     _check();
     server.files[scriptId]?.remove(name);
+  }
+
+  @override
+  Future<void> putPersonal(
+    String projectId,
+    String name,
+    Uint8List bytes,
+  ) async {
+    _check();
+    if (!server.projects.containsKey(projectId)) {
+      throw const CloudAccessDenied('Not in this project');
+    }
+    if (server.picturesFull) {
+      throw const CloudFull('Pictures stop at 90% of the space');
+    }
+    server.personal['$userId/$projectId/$name'] = bytes;
+  }
+
+  @override
+  Future<Uint8List?> getPersonal(String projectId, String name) async {
+    _check();
+    return server.personal['$userId/$projectId/$name'];
+  }
+
+  @override
+  Future<void> removePersonal(String projectId, String name) async {
+    _check();
+    server.personal.remove('$userId/$projectId/$name');
+  }
+
+  @override
+  Future<List<String>> listPersonal(String projectId, String folder) async {
+    _check();
+    final prefix = '$userId/$projectId/$folder/';
+    return [
+      for (final key in server.personal.keys)
+        if (key.startsWith(prefix) &&
+            !key.substring(prefix.length).contains('/'))
+          key.substring(prefix.length),
+    ];
+  }
+
+  @override
+  Future<List<String>> listFiles(String scriptId, String folder) async {
+    _check();
+    final prefix = '$folder/';
+    return [
+      for (final name in server.files[scriptId]?.keys ?? const <String>[])
+        if (name.startsWith(prefix) &&
+            !name.substring(prefix.length).contains('/'))
+          name.substring(prefix.length),
+    ];
   }
 
   @override

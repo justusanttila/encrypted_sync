@@ -289,6 +289,44 @@ abstract interface class CloudFileStore {
 
   /// Removes the file; one already gone is no error.
   Future<void> removeFile(String scriptId, String name);
+
+  /// The names of [scriptId]'s files in [folder] (a name's part before its
+  /// last `/`), each without the folder, in no particular order: for files
+  /// no list in the script's log names, such as copies of it kept by date.
+  Future<List<String>> listFiles(String scriptId, String folder);
+}
+
+/// Files of one account's own in a project, which nobody else in the
+/// project reaches: a writer's chats with the assistant, say. The account
+/// is the signed-in one; each file is kept under a name the app chooses,
+/// and written over when it changes.
+abstract interface class CloudPersonalStore {
+  /// Keeps [bytes] as [name] among the account's files in [projectId],
+  /// over what was there. [CloudFull] when the account's space has no room.
+  Future<void> putPersonal(String projectId, String name, Uint8List bytes);
+
+  /// The account's file [name] in [projectId], or null when there is none.
+  Future<Uint8List?> getPersonal(String projectId, String name);
+
+  /// Removes it; one already gone is no error.
+  Future<void> removePersonal(String projectId, String name);
+
+  /// The names of the account's files in [folder] of [projectId], each
+  /// without the folder.
+  Future<List<String>> listPersonal(String projectId, String folder);
+}
+
+/// What this account has seen of each script, kept for it alone: one
+/// record a script, which its devices write in turn, each over the version
+/// it last read, so none loses what another added.
+abstract interface class CloudSeenStore {
+  /// This account's record of [scriptId], or null when there is none.
+  Future<CloudSeen?> seenRecord(String scriptId);
+
+  /// Writes [record] over version [over] (0 when there was none) and
+  /// returns the new version; null when another device wrote first, to be
+  /// read, merged with and written again.
+  Future<int?> putSeen(String scriptId, Uint8List record, {required int over});
 }
 
 /// A script's durable log of CRDT change batches, its snapshot baselines,
@@ -616,6 +654,20 @@ abstract interface class CloudProblemReports {
   /// Files [report] from [device]. [CloudBusy] when the device sent too
   /// many this hour.
   Future<void> sendProblemReport(ReportingDevice device, ProblemReport report);
+}
+
+/// An app's detailed sync log: what a device's sync did, sent only after
+/// its user turned the log on and accepted its terms, for the developer to
+/// read in the cloud. Never read by the app.
+abstract interface class CloudSyncLogs {
+  /// Files [lines] (at most [SyncLogLine.maxPerCall]) from [device], whose
+  /// user accepted version [termsVersion] of the log's terms. [CloudBusy]
+  /// when the device sent too many this hour.
+  Future<void> sendSyncLog(
+    ReportingDevice device, {
+    required int termsVersion,
+    required List<SyncLogLine> lines,
+  });
 }
 
 /// One joined live channel.

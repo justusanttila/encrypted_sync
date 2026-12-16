@@ -90,4 +90,16 @@ void main() {
       throwsA(isA<CloudNotFound>()),
     );
   });
+
+  test('a folder lists the names of its own files only', () async {
+    await files.putFile(script, 'history/1', picture);
+    await files.putFile(script, 'history/2', picture);
+    await files.putFile(script, 'p1', picture);
+    await files.putFile(script, 'history/old/3', picture);
+    expect((await files.listFiles(script, 'history'))..sort(), ['1', '2']);
+    expect(await files.listFiles(script, 'none'), isEmpty);
+    await files.removeFile(script, 'history/1');
+    expect(await files.listFiles(script, 'history'), ['2']);
+    expect(await files.getFile(script, 'history/2'), picture);
+  });
 }

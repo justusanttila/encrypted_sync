@@ -6,12 +6,15 @@ import '../cloud/cloud_types.dart';
 import 'content_cipher.dart';
 import 'crypto_failure.dart';
 import 'keyring.dart';
+import 'personal_key.dart';
 import 'sealing.dart';
 
 part 'encrypted_cloud_directory.dart';
 part 'encrypted_cloud_files.dart';
 part 'encrypted_cloud_keys.dart';
 part 'encrypted_cloud_live.dart';
+part 'encrypted_cloud_personal.dart';
+part 'encrypted_cloud_seen.dart';
 part 'encrypted_cloud_store.dart';
 
 // End-to-end encryption around the cloud. The sync engine keeps

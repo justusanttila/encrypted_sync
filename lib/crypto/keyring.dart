@@ -9,6 +9,7 @@ import 'approval_code.dart';
 import 'content_cipher.dart';
 import 'crypto_failure.dart';
 import 'keyring_types.dart';
+import 'personal_key.dart';
 import 'recovery_code.dart';
 import 'relay_key.dart';
 import 'sealing.dart';
@@ -17,6 +18,7 @@ import 'vault.dart';
 export 'keyring_types.dart';
 
 part 'keyring_devices.dart';
+part 'keyring_personal.dart';
 part 'keyring_projects.dart';
 part 'keyring_relay.dart';
 part 'keyring_scripts.dart';

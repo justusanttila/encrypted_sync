@@ -50,4 +50,9 @@ class EncryptedFileStore implements CloudFileStore {
   @override
   Future<void> removeFile(String scriptId, String name) =>
       inner.removeFile(scriptId, name);
+
+  /// Names are not sealed: the app makes them say nothing of the content.
+  @override
+  Future<List<String>> listFiles(String scriptId, String folder) =>
+      inner.listFiles(scriptId, folder);
 }

@@ -29,8 +29,11 @@ class SupabaseCloud
         CloudDocumentStore,
         CloudFileStore,
         CloudKeyStore,
+        CloudPersonalStore,
         CloudProblemReports,
+        CloudSyncLogs,
         CloudRelay,
+        CloudSeenStore,
         CloudStorageSpace,
         LiveCollaborationTransport {
   SupabaseCloud(this._client, {required this.appSchema});
@@ -958,6 +961,34 @@ class SupabaseCloud
   static String _baselinePath(String scriptId, String snapshotId) =>
       '$scriptId/$snapshotId';
 
+  // ---- What was seen ----------------------------------------------------------
+
+  @override
+  Future<CloudSeen?> seenRecord(String scriptId) => _call(() async {
+    final rows = await _rows(
+      _app.rpc('seen_record', params: {'p_script': scriptId}),
+    );
+    if (rows.isEmpty) return null;
+    return CloudSeen(
+      base64Decode(rows.single['record'] as String),
+      (rows.single['version'] as num).toInt(),
+    );
+  });
+
+  @override
+  Future<int?> putSeen(
+    String scriptId,
+    Uint8List record, {
+    required int over,
+  }) async {
+    final version = await _rpc('put_seen', {
+      'p_script': scriptId,
+      'p_record': base64Encode(record),
+      'p_version': over,
+    });
+    return (version as num?)?.toInt();
+  }
+
   // ---- Files ----------------------------------------------------------------
 
   @override
@@ -1017,7 +1048,113 @@ class SupabaseCloud
     await _client.storage.from(_files).remove([_filePath(scriptId, name)]);
   });
 
+  @override
+  Future<List<String>> listFiles(String scriptId, String folder) =>
+      _call(() async {
+        const page = 1000;
+        final names = <String>[];
+        for (var offset = 0; ; offset += page) {
+          final objects = await _client.storage
+              .from(_files)
+              .list(
+                path: _filePath(scriptId, folder),
+                searchOptions: SearchOptions(limit: page, offset: offset),
+              );
+          // A folder inside the folder is listed with no id.
+          names.addAll([
+            for (final object in objects)
+              if (object.id != null) object.name,
+          ]);
+          if (objects.length < page) return names;
+        }
+      });
+
   static String _filePath(String scriptId, String name) => '$scriptId/$name';
+
+  // ---- Personal files -------------------------------------------------------
+
+  String get _personal => '${appSchema}_personal';
+
+  String _personalPath(String projectId, String name) {
+    final me = _client.auth.currentUser?.id;
+    if (me == null) throw const CloudAccessDenied('Not signed in');
+    return '$me/$projectId/$name';
+  }
+
+  @override
+  Future<void> putPersonal(String projectId, String name, Uint8List bytes) =>
+      _call(() async {
+        try {
+          await _client.storage
+              .from(_personal)
+              .uploadBinary(
+                _personalPath(projectId, name),
+                bytes,
+                fileOptions: const FileOptions(
+                  contentType: 'application/octet-stream',
+                  upsert: true,
+                ),
+              );
+        } on StorageException catch (error) {
+          // As for pictures: a refused upload is told apart when it is the
+          // account's space that is full.
+          if (error.statusCode == '403' &&
+              await _app.rpc<bool?>(
+                    'personal_fits',
+                    params: {
+                      'p_name': _personalPath(projectId, name),
+                      'p_bytes': bytes.length,
+                    },
+                  ) ==
+                  false) {
+            throw const CloudFull('Pictures stop at 90% of the space');
+          }
+          rethrow;
+        }
+      });
+
+  @override
+  Future<Uint8List?> getPersonal(String projectId, String name) =>
+      _call(() async {
+        try {
+          return await _client.storage
+              .from(_personal)
+              .download(_personalPath(projectId, name));
+        } on StorageException catch (error) {
+          if (error.statusCode == '404' ||
+              error.message.toLowerCase().contains('not found')) {
+            return null;
+          }
+          rethrow;
+        }
+      });
+
+  @override
+  Future<void> removePersonal(String projectId, String name) => _call(() async {
+    await _client.storage.from(_personal).remove([
+      _personalPath(projectId, name),
+    ]);
+  });
+
+  @override
+  Future<List<String>> listPersonal(String projectId, String folder) =>
+      _call(() async {
+        const page = 1000;
+        final names = <String>[];
+        for (var offset = 0; ; offset += page) {
+          final objects = await _client.storage
+              .from(_personal)
+              .list(
+                path: _personalPath(projectId, folder),
+                searchOptions: SearchOptions(limit: page, offset: offset),
+              );
+          names.addAll([
+            for (final object in objects)
+              if (object.id != null) object.name,
+          ]);
+          if (objects.length < page) return names;
+        }
+      });
 
   // ---- Problem reports ------------------------------------------------------
 
@@ -1034,6 +1171,19 @@ class SupabaseCloud
     'p_script': report.scriptId,
     'p_message': report.message,
     'p_detail': report.detail,
+  });
+
+  @override
+  Future<void> sendSyncLog(
+    ReportingDevice device, {
+    required int termsVersion,
+    required List<SyncLogLine> lines,
+  }) => _rpc('send_sync_log', {
+    'p_device': device.deviceId,
+    'p_terms': termsVersion,
+    'p_app_version': device.appVersion,
+    'p_platform': device.platform.name,
+    'p_lines': [for (final line in lines) line.toJson()],
   });
 
   // ---- Relay ----------------------------------------------------------------
