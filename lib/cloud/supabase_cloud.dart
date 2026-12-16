@@ -31,6 +31,7 @@ class SupabaseCloud
         CloudKeyStore,
         CloudProblemReports,
         CloudRelay,
+        CloudSeenStore,
         CloudStorageSpace,
         LiveCollaborationTransport {
   SupabaseCloud(this._client, {required this.appSchema});
@@ -957,6 +958,34 @@ class SupabaseCloud
 
   static String _baselinePath(String scriptId, String snapshotId) =>
       '$scriptId/$snapshotId';
+
+  // ---- What was seen ----------------------------------------------------------
+
+  @override
+  Future<CloudSeen?> seenRecord(String scriptId) => _call(() async {
+    final rows = await _rows(
+      _app.rpc('seen_record', params: {'p_script': scriptId}),
+    );
+    if (rows.isEmpty) return null;
+    return CloudSeen(
+      base64Decode(rows.single['record'] as String),
+      (rows.single['version'] as num).toInt(),
+    );
+  });
+
+  @override
+  Future<int?> putSeen(
+    String scriptId,
+    Uint8List record, {
+    required int over,
+  }) async {
+    final version = await _rpc('put_seen', {
+      'p_script': scriptId,
+      'p_record': base64Encode(record),
+      'p_version': over,
+    });
+    return (version as num?)?.toInt();
+  }
 
   // ---- Files ----------------------------------------------------------------
 

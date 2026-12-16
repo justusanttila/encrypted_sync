@@ -396,6 +396,15 @@ class CloudScriptKey {
   final String wrappedKey;
 }
 
+/// What an account has seen of a script, as a device last read it: the
+/// app's record, and the version to write the next one over.
+class CloudSeen {
+  const CloudSeen(this.record, this.version);
+
+  final Uint8List record;
+  final int version;
+}
+
 /// Which account and device a CRDT peer of a script belongs to.
 class CloudPeer {
   const CloudPeer({

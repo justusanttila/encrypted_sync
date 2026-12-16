@@ -12,6 +12,7 @@ part 'encrypted_cloud_directory.dart';
 part 'encrypted_cloud_files.dart';
 part 'encrypted_cloud_keys.dart';
 part 'encrypted_cloud_live.dart';
+part 'encrypted_cloud_seen.dart';
 part 'encrypted_cloud_store.dart';
 
 // End-to-end encryption around the cloud. The sync engine keeps

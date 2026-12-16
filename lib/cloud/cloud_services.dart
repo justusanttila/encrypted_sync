@@ -291,6 +291,19 @@ abstract interface class CloudFileStore {
   Future<void> removeFile(String scriptId, String name);
 }
 
+/// What this account has seen of each script, kept for it alone: one
+/// record a script, which its devices write in turn, each over the version
+/// it last read, so none loses what another added.
+abstract interface class CloudSeenStore {
+  /// This account's record of [scriptId], or null when there is none.
+  Future<CloudSeen?> seenRecord(String scriptId);
+
+  /// Writes [record] over version [over] (0 when there was none) and
+  /// returns the new version; null when another device wrote first, to be
+  /// read, merged with and written again.
+  Future<int?> putSeen(String scriptId, Uint8List record, {required int over});
+}
+
 /// A script's durable log of CRDT change batches, its snapshot baselines,
 /// the peers that write it, and each device's checkpoint.
 abstract interface class CloudDocumentStore {
