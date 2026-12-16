@@ -296,6 +296,26 @@ abstract interface class CloudFileStore {
   Future<List<String>> listFiles(String scriptId, String folder);
 }
 
+/// Files of one account's own in a project, which nobody else in the
+/// project reaches: a writer's chats with the assistant, say. The account
+/// is the signed-in one; each file is kept under a name the app chooses,
+/// and written over when it changes.
+abstract interface class CloudPersonalStore {
+  /// Keeps [bytes] as [name] among the account's files in [projectId],
+  /// over what was there. [CloudFull] when the account's space has no room.
+  Future<void> putPersonal(String projectId, String name, Uint8List bytes);
+
+  /// The account's file [name] in [projectId], or null when there is none.
+  Future<Uint8List?> getPersonal(String projectId, String name);
+
+  /// Removes it; one already gone is no error.
+  Future<void> removePersonal(String projectId, String name);
+
+  /// The names of the account's files in [folder] of [projectId], each
+  /// without the folder.
+  Future<List<String>> listPersonal(String projectId, String folder);
+}
+
 /// A script's durable log of CRDT change batches, its snapshot baselines,
 /// the peers that write it, and each device's checkpoint.
 abstract interface class CloudDocumentStore {
