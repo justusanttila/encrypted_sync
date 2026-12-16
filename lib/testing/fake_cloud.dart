@@ -75,6 +75,10 @@ class FakeServer {
   /// stored.
   final personal = <String, Uint8List>{};
 
+  /// What each account has seen of each script, by script and account, as
+  /// stored.
+  final seen = <String, Map<String, CloudSeen>>{};
+
   /// Accounts whose access was taken back.
   final revoked = <String>{};
 
@@ -249,6 +253,7 @@ class FakeCloud
         CloudDocumentStore,
         CloudFileStore,
         CloudPersonalStore,
+        CloudSeenStore,
         CloudStorageSpace,
         LiveCollaborationTransport {
   FakeCloud(this.server, this.userId);
@@ -761,6 +766,25 @@ class FakeCloud
   Future<Uint8List?> getFile(String scriptId, String name) async {
     _check();
     return server.files[scriptId]?[name];
+  }
+
+  @override
+  Future<CloudSeen?> seenRecord(String scriptId) async {
+    _script(scriptId);
+    return server.seen[scriptId]?[userId];
+  }
+
+  @override
+  Future<int?> putSeen(
+    String scriptId,
+    Uint8List record, {
+    required int over,
+  }) async {
+    _script(scriptId);
+    final records = server.seen.putIfAbsent(scriptId, () => {});
+    if ((records[userId]?.version ?? 0) != over) return null;
+    records[userId] = CloudSeen(record, over + 1);
+    return over + 1;
   }
 
   @override
