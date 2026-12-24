@@ -128,6 +128,32 @@ class StoreCheckout extends ChangeNotifier {
   /// itself.
   final _owned = <String, GooglePlayPurchaseDetails>{};
 
+  /// Reads what [account] has running on Google Play. The store reports a
+  /// purchase only in the run it was made, so without asking, a change of
+  /// plan after a restart would buy the new one beside the old and the user
+  /// would pay for both.
+  Future<void> _readOwned(String account) async {
+    if (store != PlanStore.googlePlay) return;
+    for (final purchase in await _pastPurchases()) {
+      if (purchase.status != PurchaseStatus.purchased) continue;
+      // Bought for another Anttila.dev account with the same store account:
+      // that one's to change.
+      final buyer = purchase.billingClientPurchase.obfuscatedAccountId;
+      if (buyer != null && buyer.isNotEmpty && buyer != account) continue;
+      _owned.putIfAbsent(purchase.productID, () => purchase);
+    }
+  }
+
+  Future<List<GooglePlayPurchaseDetails>> _pastPurchases() async {
+    final past = await _store
+        .getPlatformAddition<InAppPurchaseAndroidPlatformAddition>()
+        .queryPastPurchases();
+    if (past.error case final error?) {
+      throw CloudUnavailable('Google Play: ${error.message}');
+    }
+    return past.pastPurchases;
+  }
+
   StoreCheckoutStatus get status => _status;
   var _status = StoreCheckoutStatus.idle;
 
@@ -191,6 +217,7 @@ class StoreCheckout extends ChangeNotifier {
     final response = await _store.queryProductDetails({id});
     final details = _offer(response.productDetails, id);
     if (details == null) throw CloudInvalid('The store has no $id');
+    await _readOwned(account);
     final replaced = _owned.entries
         .where((owned) => owned.key != id && !_isSpace(owned.key))
         .map((owned) => owned.value)
@@ -228,6 +255,7 @@ class StoreCheckout extends ChangeNotifier {
     final response = await _store.queryProductDetails({id});
     final details = _offer(response.productDetails, id);
     if (details == null) throw CloudInvalid('The store has no $id');
+    await _readOwned(account);
     final replaced = _owned.entries
         .where((owned) => owned.key != id && _isSpace(owned.key))
         .firstOrNull;
@@ -319,7 +347,9 @@ class StoreCheckout extends ChangeNotifier {
               .firstOrNull;
           _set(StoreCheckoutStatus.saved);
         case StorePurchaseResult.taken:
-          // Another account keeps it; this one has nothing to finish.
+          // Another account keeps it; this one has nothing to finish, nor
+          // to replace.
+          _owned.remove(purchase.productID);
           await _finish(purchase);
           _set(StoreCheckoutStatus.taken);
         case StorePurchaseResult.unknown:

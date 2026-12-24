@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 
 /// A purchase as the store reports it: [id] is the App Store's transaction
 /// id, and the purchase waits to be finished.
@@ -27,6 +28,9 @@ class FakeStorePurchases implements InAppPurchase {
   final _updates = StreamController<List<PurchaseDetails>>.broadcast();
   final bought = <PurchaseParam>[];
   final completed = <PurchaseDetails>[];
+
+  /// What the store account has running on Google Play.
+  List<GooglePlayPurchaseDetails> past = [];
 
   /// The store reports [purchase]. In a widget test, pump after it.
   void send(PurchaseDetails purchase) => _updates.add([purchase]);
@@ -76,6 +80,25 @@ class FakeStorePurchases implements InAppPurchase {
 
   @override
   Future<void> restorePurchases({String? applicationUserName}) async {}
+
+  /// Google Play's own part is answered here, as the plugin doesn't export
+  /// the type its method is declared with.
+  @override
+  Object? noSuchMethod(Invocation invocation) =>
+      invocation.memberName == #getPlatformAddition
+      ? _FakePlayAddition(this)
+      : super.noSuchMethod(invocation);
+}
+
+class _FakePlayAddition implements InAppPurchaseAndroidPlatformAddition {
+  _FakePlayAddition(this._store);
+
+  final FakeStorePurchases _store;
+
+  @override
+  Future<QueryPurchaseDetailsResponse> queryPastPurchases({
+    String? applicationUserName,
+  }) async => QueryPurchaseDetailsResponse(pastPurchases: _store.past);
 
   @override
   Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

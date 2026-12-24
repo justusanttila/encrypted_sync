@@ -304,7 +304,10 @@ class RelayClient {
         }
       },
       onCancel: () async {
-        if (!ended) {
+        final withdrawn = !ended;
+        // Ended first, so no part of the request follows its cancel.
+        await finish();
+        if (withdrawn) {
           await channel.send(
             RelayWire(
               kind: RelayWireKind.cancel,
@@ -315,7 +318,6 @@ class RelayClient {
             ),
           );
         }
-        await finish();
       },
     );
     return controller.stream;
@@ -392,8 +394,7 @@ class RelayServer {
           return;
         }
         if (request is! Map || _seen.contains(key)) return;
-        _seen.add(key);
-        if (_seen.length > 1000) _seen.remove(_seen.first);
+        _see(key);
         _running[key] = _Running(
           this,
           wire.from,
@@ -411,10 +412,17 @@ class RelayServer {
           return;
         }
         _parts.forget(wire.from, wire.requestId);
+        // One still being opened isn't to run after this.
+        _see(key);
         await _running.remove(key)?.cancel();
       case RelayWireKind.reply:
         return;
     }
+  }
+
+  void _see((String, String) key) {
+    _seen.add(key);
+    if (_seen.length > 1000) _seen.remove(_seen.first);
   }
 
   Future<void> close() async {

@@ -30,12 +30,34 @@ extension KeyringDevices on Keyring {
   /// [members] are those of the account's own projects certified with the
   /// old key, by project id, user id and key version: they are certified
   /// again with the new one (see [recertify]).
+  ///
+  /// The cloud may hold a newer key than this device: one made here by an
+  /// earlier try whose reply was lost, or by another device since. That one
+  /// is taken first, as the project keys are sealed to it by now and open
+  /// with no other. [CloudConflict] when it can't be: this device then
+  /// needs unlocking again.
   Future<String> replaceAccountKey(
     Iterable<String> projectIds, {
     Map<String, Map<String, int>> members = const {},
   }) async {
+    if (members.isNotEmpty) {
+      // Beside those an earlier replacement still has to certify.
+      final pending = await _readJson(_recertifySlot);
+      await _writeJson(_recertifySlot, {
+        for (final projectId in {...pending.keys, ...members.keys})
+          projectId: {
+            ...?(pending[projectId] as Map?)?.cast<String, int>(),
+            ...?members[projectId],
+          },
+      });
+    }
+    final now = await keys.accountKey();
+    if (now != null &&
+        now.publicKey != _requireAccount().publicKey &&
+        !await _takeReplacedKey(now.publicKey, _requireAccount())) {
+      throw const CloudConflict('Another device replaced the account key');
+    }
     final old = _requireAccount();
-    if (members.isNotEmpty) await _writeJson(_recertifySlot, members);
     final next = await AccountKeyPair.generate();
     // Kept first, as in [setUp]: a reply lost after the cloud took the new
     // key must not lose its private half.
@@ -172,14 +194,17 @@ extension KeyringDevices on Keyring {
   Future<bool> _takeReplacedKey(String publicKey, AccountKeyPair old) async {
     final next = await vault.read(_nextSlot);
     if (next != null) {
-      await vault.delete(_nextSlot);
       final pair = await AccountKeyPair.fromPrivateKey(base64Decode(next));
       if (pair.publicKey == publicKey) {
+        // Kept where it belongs before it goes from here, as this may be
+        // the only copy.
         await vault.write(_accountSlot, next);
+        await vault.delete(_nextSlot);
         _account = pair;
         _legacy = await vault.read(_sealedSlot) == null;
         return true;
       }
+      await vault.delete(_nextSlot);
     }
     final identity = await _identityPair(create: false);
     if (identity == null) return false;

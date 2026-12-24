@@ -145,6 +145,90 @@ void main() {
     );
   });
 
+  group('replacing the account key', () {
+    late FakeKeyVault vault;
+    late _LostReplies store;
+    late Keyring laptop;
+
+    setUp(() async {
+      vault = FakeKeyVault();
+      store = _LostReplies(server, 'alice');
+      laptop = Keyring(
+        keys: store,
+        vault: vault,
+        accountId: 'alice',
+        deviceId: 'laptop',
+      );
+      await laptop.load();
+      await laptop.setUp();
+      server.projects['p1'] = FakeKeyProject('alice');
+    });
+
+    test('a try after one whose reply was lost keeps the project keys '
+        'readable', () async {
+      final key = await laptop.makeProjectKey('p1', 1);
+      store.loseReply = true;
+      await expectLater(
+        laptop.replaceAccountKey(['p1']),
+        throwsA(isA<CloudUnavailable>()),
+      );
+      final half = server.publicKeys['alice'];
+      expect(half, isNot(laptop.publicKey));
+
+      final code = await laptop.replaceAccountKey(['p1']);
+      expect(server.publicKeys['alice'], laptop.publicKey);
+      expect(laptop.publicKey, isNot(half), reason: 'its code was never shown');
+
+      final phone = device('alice', 'phone');
+      await phone.load();
+      await phone.recover(code);
+      expect(await phone.projectKey('p1', 1), key);
+    });
+
+    test('a key another device replaced, not given to this one, is not '
+        'replaced over it', () async {
+      await laptop.makeProjectKey('p1', 1);
+      final sealed = Map.of(server.projects['p1']!.keys);
+      final other = (await AccountKeyPair.generate()).publicKey;
+      server.publicKeys['alice'] = other;
+      await expectLater(
+        laptop.replaceAccountKey(['p1']),
+        throwsA(isA<CloudConflict>()),
+      );
+      expect(server.publicKeys['alice'], other);
+      expect(server.projects['p1']!.keys, sealed);
+    });
+
+    test('members an earlier replacement could not certify yet are '
+        'certified by the next', () async {
+      final bob = await firstDevice('bob');
+      server.projects['p1']!.members.add('bob');
+      server.projects['p2'] = FakeKeyProject('alice')..members.add('bob');
+      expect(bob.publicKey, isNotNull);
+      store.certifies = false;
+      await laptop.replaceAccountKey(
+        [],
+        members: {
+          'p1': {'bob': 1},
+        },
+      );
+      store.certifies = true;
+      await laptop.replaceAccountKey(
+        [],
+        members: {
+          'p2': {'bob': 1},
+        },
+      );
+      for (final id in ['p1', 'p2']) {
+        expect(
+          server.projects[id]!.certificates['bob'],
+          await laptop.certifyMember(id, 'bob', 1),
+          reason: id,
+        );
+      }
+    });
+  });
+
   group('recovery code', () {
     test('unlocks a new device; a wrong code does not', () async {
       final laptop = device('alice', 'laptop');
@@ -556,6 +640,46 @@ void main() {
       expect(await erin.scriptKey('s1', 1, projectId: 'p2'), made.key);
     });
 
+    test('a damaged copy of a script key leaves the others to open', () async {
+      await alice.makeProjectKey('p1', 1);
+      final made = await alice.makeScriptKey(
+        's1',
+        1,
+        projectId: 'p1',
+        projectKeyVersion: 1,
+      );
+      await alice.makeProjectKey('p1', 2);
+      await alice.rewrapScriptKey(
+        's1',
+        1,
+        fromProjectId: 'p1',
+        projectId: 'p1',
+        projectKeyVersion: 2,
+      );
+      final wraps = server.scripts['s1']!.wraps;
+      final (first, second) = (wraps[0], wraps[1]);
+      CloudScriptKey damaged(CloudScriptKey wrap, CloudScriptKey other) =>
+          CloudScriptKey(
+            version: wrap.version,
+            projectId: wrap.projectId,
+            projectKeyVersion: wrap.projectKeyVersion,
+            wrappedKey: other.wrappedKey,
+          );
+
+      for (final kept in [
+        [first, damaged(second, first)],
+        [damaged(first, second), second],
+      ]) {
+        wraps
+          ..clear()
+          ..addAll(kept);
+        final phone = device('alice', 'phone');
+        await phone.load();
+        await phone.recover(await _codeFor(alice));
+        expect(await phone.scriptKey('s1', 1, projectId: 'p1'), made.key);
+      }
+    });
+
     test('a wrap moved to another script is refused', () async {
       await alice.makeProjectKey('p1', 1);
       await alice.makeScriptKey('s1', 1, projectId: 'p1', projectKeyVersion: 1);
@@ -593,5 +717,42 @@ class _OneReadOnly extends FakeKeyStore {
   Future<List<CloudScriptKey>> scriptKeys(String scriptId) {
     if (closed) throw StateError('read $scriptId on its own');
     return super.scriptKeys(scriptId);
+  }
+}
+
+/// A key store that can lose the reply to a replaced account key, and be
+/// offline when members are certified.
+class _LostReplies extends FakeKeyStore {
+  _LostReplies(super.server, super.userId);
+
+  bool loseReply = false;
+  bool certifies = true;
+
+  @override
+  Future<void> replaceAccountKey({
+    required String publicKey,
+    required String wrappedKey,
+    required Map<(String, int), String> projectKeys,
+    required Map<String, KeptDevice> devices,
+  }) async {
+    await super.replaceAccountKey(
+      publicKey: publicKey,
+      wrappedKey: wrappedKey,
+      projectKeys: projectKeys,
+      devices: devices,
+    );
+    if (loseReply) {
+      loseReply = false;
+      throw const CloudUnavailable('the reply was lost');
+    }
+  }
+
+  @override
+  Future<void> certifyMembers(
+    String projectId,
+    Map<String, String> certificates,
+  ) async {
+    if (!certifies) throw const CloudUnavailable('offline');
+    await super.certifyMembers(projectId, certificates);
   }
 }

@@ -48,7 +48,9 @@ extension KeyringScripts on Keyring {
   }
 
   /// Version [version] of a script's key opened from [wraps], the wraps of
-  /// its keys the cloud gave, and kept for this run.
+  /// its keys the cloud gave, and kept for this run. A wrap that doesn't
+  /// open, damaged or made up, leaves the others to try; [CryptoFailure]
+  /// when none of them does.
   Future<Uint8List?> _openScriptKey(
     String scriptId,
     int version,
@@ -64,30 +66,33 @@ extension KeyringScripts on Keyring {
             )
             .toList()
           ..sort((a, b) => b.projectKeyVersion - a.projectKeyVersion);
+    CryptoFailure? failure;
     for (final wrap in usable) {
-      final Uint8List? projectKey;
       try {
-        projectKey = await this.projectKey(
+        final projectKey = await this.projectKey(
           wrap.projectId,
           wrap.projectKeyVersion,
         );
+        if (projectKey == null) continue;
+        final key = await ContentCipher.decrypt(
+          Keyring._decodeWrap(wrap.wrappedKey),
+          projectKey,
+          aad: Keyring._scriptAad(
+            scriptId,
+            version,
+            wrap.projectId,
+            wrap.projectKeyVersion,
+          ),
+        );
+        return _scriptKeys[(scriptId, version)] = key;
       } on CloudAccessDenied {
         // A project this account is not in, as one the script moved from.
         continue;
+      } on CryptoFailure catch (error) {
+        failure ??= error;
       }
-      if (projectKey == null) continue;
-      final key = await ContentCipher.decrypt(
-        Keyring._decodeWrap(wrap.wrappedKey),
-        projectKey,
-        aad: Keyring._scriptAad(
-          scriptId,
-          version,
-          wrap.projectId,
-          wrap.projectKeyVersion,
-        ),
-      );
-      return _scriptKeys[(scriptId, version)] = key;
     }
+    if (failure != null) throw failure;
     return null;
   }
 
