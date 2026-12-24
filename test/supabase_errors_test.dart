@@ -56,9 +56,11 @@ void main() {
     }
   });
 
-  test('an expired session is refused access, as a missing one is', () async {
-    for (final code in ['PGRST301', 'PGRST302', 'PGRST303']) {
-      expect(await _thrown(401, code), isA<CloudAccessDenied>(), reason: code);
-    }
-  });
+  test(
+    'an expired session is tried again, not taken for access lost',
+    () async {
+      expect(await _thrown(401, 'PGRST303'), isA<CloudUnavailable>());
+      expect(await _thrown(401, 'PGRST301'), isA<CloudAccessDenied>());
+    },
+  );
 }
