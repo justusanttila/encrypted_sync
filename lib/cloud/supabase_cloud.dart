@@ -1638,7 +1638,8 @@ class SupabaseCloud
       throw switch (status) {
         401 || 403 => CloudAccessDenied(error.message),
         404 => CloudNotFound(error.message),
-        null || >= 500 => CloudUnavailable(error.message),
+        429 => CloudBusy(error.message),
+        null || 408 || >= 500 => CloudUnavailable(error.message),
         _ => CloudInvalid(error.message),
       };
     } on AuthException catch (error) {
@@ -1657,14 +1658,28 @@ class SupabaseCloud
   }
 
   /// The SQLSTATEs the database functions raise (see the migration's
-  /// header), and PostgREST's own for a missing session.
+  /// header), PostgREST's own for a missing session, and what passes by
+  /// itself: the database out of reach or out of connections, a deadlock, a
+  /// lock or a query that took too long. So does an expired session, which
+  /// is renewed; read as access lost, it would end a script's syncing.
   static CloudException _fromPostgrest(PostgrestException error) =>
       switch (error.code) {
         '42501' || 'PGRST301' || 'PGRST302' => CloudAccessDenied(error.message),
+        'PGRST000' ||
+        'PGRST001' ||
+        'PGRST002' ||
+        'PGRST003' ||
+        'PGRST303' ||
+        '40001' ||
+        '40P01' ||
+        '53300' ||
+        '55P03' ||
+        '57014' ||
+        '408' => CloudUnavailable(error.message),
         'SL410' => CloudGone(error.message),
         'SL409' => CloudConflict(error.message),
         'SL412' => CloudCompacted(error.message),
-        'SL429' => CloudBusy(error.message),
+        'SL429' || '429' => CloudBusy(error.message),
         'SL507' => CloudFull(error.message),
         'SL402' => CloudUnpaid(error.message),
         'SL413' => CloudInvalid(error.message),

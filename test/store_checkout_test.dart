@@ -4,6 +4,8 @@ import 'package:encrypted_sync/testing/fake_cloud.dart';
 import 'package:encrypted_sync/testing/fake_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart';
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 
 const _account = '6f1c2a54-8a0e-4c1e-9d3b-2f7a9e5b1c40';
 
@@ -152,6 +154,54 @@ void main() {
     },
   );
 
+  test('on Google Play a change after a restart replaces what the account '
+      'has running', () async {
+    store.past = [
+      _playPurchase('dev.anttila.slugger.space', _account),
+      _playPurchase('slugger_collab', _account),
+    ];
+    final play = StoreCheckout(
+      billing: billing,
+      store: PlanStore.googlePlay,
+      appId: 'dev.anttila.slugger',
+      products: {
+        SyncPlan.sync: 'anttila_sync',
+        SyncPlan.sluggerCollab: 'slugger_collab',
+      },
+      accountId: () => _account,
+      spaceProducts: storeSpaceProducts('dev.anttila.slugger'),
+      purchases: store,
+    );
+    addTearDown(play.dispose);
+
+    String? replaced(PurchaseParam param) => (param as GooglePlayPurchaseParam)
+        .changeSubscriptionParam
+        ?.oldPurchaseDetails
+        .productID;
+
+    await play.buySpace(10);
+    expect(replaced(store.bought.last), 'dev.anttila.slugger.space');
+    await play.buy(SyncPlan.sync);
+    expect(replaced(store.bought.last), 'slugger_collab');
+
+    // One bought for another account is not this one's to change.
+    store.past = [_playPurchase('slugger_collab', 'another-account')];
+    final other = StoreCheckout(
+      billing: billing,
+      store: PlanStore.googlePlay,
+      appId: 'dev.anttila.slugger',
+      products: {
+        SyncPlan.sync: 'anttila_sync',
+        SyncPlan.sluggerCollab: 'slugger_collab',
+      },
+      accountId: () => _account,
+      purchases: store,
+    );
+    addTearDown(other.dispose);
+    await other.buy(SyncPlan.sync);
+    expect(replaced(store.bought.last), isNull);
+  });
+
   test('a cancelled sheet leaves nothing under way', () async {
     checkout.start();
     await store.report(
@@ -161,3 +211,22 @@ void main() {
     expect(billing.storePurchases, isEmpty);
   });
 }
+
+/// A subscription to [product] Google Play has running, bought for
+/// [account].
+GooglePlayPurchaseDetails _playPurchase(String product, String account) =>
+    GooglePlayPurchaseDetails.fromPurchase(
+      PurchaseWrapper(
+        orderId: 'order-$product',
+        packageName: 'dev.anttila.slugger',
+        purchaseTime: 0,
+        purchaseToken: 'token-$product',
+        signature: '',
+        products: [product],
+        isAutoRenewing: true,
+        originalJson: '{}',
+        isAcknowledged: true,
+        purchaseState: PurchaseStateWrapper.purchased,
+        obfuscatedAccountId: account,
+      ),
+    ).single;

@@ -22,6 +22,20 @@ void main() {
       expect(await ContentCipher.decrypt(sealed, key, aad: aad), plain);
     });
 
+    test('a large message, worked on in another isolate, opens the same '
+        'and fails the same', () async {
+      final large = Uint8List.fromList([
+        for (var i = 0; i < 200000; i++) i % 251,
+      ]);
+      final sealed = await ContentCipher.encrypt(large, key, aad: aad);
+      expect(sealed.length, large.length + ContentCipher.overhead);
+      expect(await ContentCipher.decrypt(sealed, key, aad: aad), large);
+      await expectLater(
+        ContentCipher.decrypt(sealed, ContentCipher.newKey(), aad: aad),
+        _throwsFailure,
+      );
+    });
+
     test('never repeats a nonce for the same message', () async {
       final a = await ContentCipher.encrypt(plain, key, aad: aad);
       final b = await ContentCipher.encrypt(plain, key, aad: aad);

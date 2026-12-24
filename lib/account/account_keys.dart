@@ -355,15 +355,38 @@ class AccountKeys extends ChangeNotifier implements ContentKeys {
       _asked = true;
     }
     if (await _progress(keyring)) return;
-    _startPolling();
+    if (_state == AccountKeyState.needsUnlock) _startPolling();
   }
+
+  /// The look at this device's request under way. A round and the timer
+  /// between rounds can want one at once; both then get this one, as taking
+  /// the answer clears the request, which a second look would take for a
+  /// request turned away.
+  (Keyring, Future<bool>)? _looking;
 
   /// Reads how far this device's request got; true once it is unlocked. A
   /// try the other device started over is made again with a new key.
   Future<bool> _progress(Keyring keyring) async {
+    if (_looking case (final other, final look) when other == keyring) {
+      return look;
+    }
+    final looking = _looking = (keyring, _look(keyring));
+    try {
+      return await looking.$2;
+    } finally {
+      if (_looking == looking) _looking = null;
+    }
+  }
+
+  Future<bool> _look(Keyring keyring) async {
+    // Signed out, or unlocked with the recovery code, meanwhile.
+    bool settled() =>
+        keyring != _keyring || _state != AccountKeyState.needsUnlock;
     var progress = await keyring.approvalProgress();
+    if (settled()) return keyring == _keyring;
     if (progress.step == ApprovalStep.restart) {
       await keyring.requestApproval(name: deviceName, fresh: true);
+      if (settled()) return keyring == _keyring;
       progress = const ApprovalProgress.waiting();
     }
     if (progress.step == ApprovalStep.unlocked) {
@@ -394,8 +417,13 @@ class AccountKeys extends ChangeNotifier implements ContentKeys {
   void _startPolling() {
     final every = approvalPoll;
     if (every == null || _poll != null) return;
+    _lookFailed = false;
     _poll = Timer.periodic(every, (_) => unawaited(_checkApproval()));
   }
+
+  /// Whether a look between rounds failed since the polling began, so the
+  /// log isn't filled with one line every few seconds.
+  bool _lookFailed = false;
 
   Future<void> _checkApproval() async {
     final keyring = _keyring;
@@ -407,6 +435,18 @@ class AccountKeys extends ChangeNotifier implements ContentKeys {
         return;
       }
     } on CloudException {
+      return;
+    } catch (error, stackTrace) {
+      // The keychain, or an answer that doesn't open. Looked at again, and
+      // reported by the rounds.
+      if (!_lookFailed) {
+        logError(
+          'Reading the approval failed',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+      _lookFailed = true;
       return;
     }
     _notify();
@@ -516,8 +556,20 @@ class AccountKeys extends ChangeNotifier implements ContentKeys {
       return;
     }
     try {
-      _pending = await keyring.pendingDevices();
+      final pending = await keyring.pendingDevices();
+      if (keyring != _keyring) return;
+      _pending = pending;
     } on CloudException {
+      return;
+    } catch (error, stackTrace) {
+      logError(
+        'Reading the waiting devices failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      // Read again with the next round, or once another is reviewed.
+      _reviewPoll?.cancel();
+      _reviewPoll = null;
       return;
     }
     _notify();

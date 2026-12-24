@@ -11,14 +11,14 @@ class _SupabaseLiveChannel implements LiveChannel {
       // Also told, once joined, of each device already on the channel.
       ..onPresenceJoin((payload) {
         final device = payload.key;
-        if (device != _deviceId && !_messages.isClosed) {
-          _messages.add(LiveHere(device));
+        if (device != _deviceId) {
+          _hear(LiveHere(device));
         }
       })
       ..onPresenceLeave((payload) {
         final device = payload.key;
-        if (device != _deviceId && !_messages.isClosed) {
-          _messages.add(LiveGone(device));
+        if (device != _deviceId) {
+          _hear(LiveGone(device));
         }
       })
       ..onBroadcast(
@@ -26,7 +26,7 @@ class _SupabaseLiveChannel implements LiveChannel {
         callback: (payload) {
           final (device, closed) = (payload['device'], payload['closed']);
           if (device is String && device != _deviceId) {
-            _messages.add(LiveLeft(device, closed: closed == true));
+            _hear(LiveLeft(device, closed: closed == true));
           }
         },
       )
@@ -35,7 +35,7 @@ class _SupabaseLiveChannel implements LiveChannel {
         callback: (payload) {
           final device = payload['device'];
           if (device is String && device != _deviceId) {
-            _messages.add(LiveMoved(device));
+            _hear(LiveMoved(device));
           }
         },
       )
@@ -51,7 +51,7 @@ class _SupabaseLiveChannel implements LiveChannel {
               script is String &&
               position is num &&
               device != _deviceId) {
-            _messages.add(LiveChanged(device, script, position.toInt()));
+            _hear(LiveChanged(device, script, position.toInt()));
           }
         },
       )
@@ -60,7 +60,7 @@ class _SupabaseLiveChannel implements LiveChannel {
         callback: (payload) {
           final (device, position) = (payload['device'], payload['position']);
           if (device is String && position is num && device != _deviceId) {
-            _messages.add(
+            _hear(
               LivePushed(
                 device,
                 position.toInt(),
@@ -79,7 +79,7 @@ class _SupabaseLiveChannel implements LiveChannel {
         callback: (payload) {
           final (device, place) = (payload['device'], payload['place']);
           if (device is String && device != _deviceId) {
-            _messages.add(LivePlace(device, place is String ? place : null));
+            _hear(LivePlace(device, place is String ? place : null));
           }
         },
       );
@@ -88,6 +88,12 @@ class _SupabaseLiveChannel implements LiveChannel {
   final RealtimeChannel _channel;
   final String _deviceId;
   final _messages = StreamController<LiveMessage>.broadcast();
+
+  /// Passes [message] on, unless this device left meanwhile: what was on
+  /// its way then still arrives.
+  void _hear(LiveMessage message) {
+    if (!_messages.isClosed) _messages.add(message);
+  }
 
   /// The batch a notice carries, or null when it has none or it is not one
   /// this app sent: the notice still says to pull.

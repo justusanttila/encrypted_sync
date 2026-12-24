@@ -345,6 +345,57 @@ void main() {
       expect(relays.sent.last.kind, RelayWireKind.cancel);
     });
 
+    test('a long request cancelled on its way stops there', () async {
+      var runs = 0;
+      final (client, _) = await joined((_) async* {
+        runs++;
+      });
+      late final StreamSubscription<void> subscription;
+      Future<void>? cancelled;
+      relays.drop = (wire) {
+        // As soon as its first part is out.
+        cancelled ??= subscription.cancel();
+        return false;
+      };
+      subscription = client
+          .exchange('box', {'prompt': 'x' * (relayPartLength * 5)})
+          .listen((_) {});
+      while (cancelled == null) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      await pumpEventQueue();
+      expect(relays.sent.last.kind, RelayWireKind.cancel);
+      expect(
+        relays.sent.where((w) => w.kind == RelayWireKind.request).length,
+        1,
+      );
+      expect(runs, 0);
+    });
+
+    test('a request withdrawn while it is being opened never runs', () async {
+      var runs = 0;
+      final (client, _) = await joined((_) async* {
+        runs++;
+      });
+      final phone = relays.channels[('alice', 'slugger')]!.firstWhere(
+        (c) => c.deviceId == 'phone',
+      );
+      relays.drop = (wire) => wire.kind == RelayWireKind.request;
+      final subscription = client
+          .exchange('box', {'prompt': 'Hi'})
+          .listen((_) {});
+      await pumpEventQueue();
+      await subscription.cancel();
+      relays.drop = null;
+      final request = relays.sent.firstWhere(
+        (w) => w.kind == RelayWireKind.request,
+      );
+      final cancel = relays.sent.last;
+      await Future.wait([phone.send(request), phone.send(cancel)]);
+      await pumpEventQueue();
+      expect(runs, 0);
+    });
+
     test('a dropped channel is left to whoever joined it', () async {
       await joined((_) => const Stream.empty());
       relays.failChannels('alice');

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -35,12 +36,26 @@ class ContentCipher {
   /// A fresh random key.
   static Uint8List newKey() => randomBytes(keyLength);
 
+  /// From this size on a message is worked on in another isolate: a batch
+  /// of a book's text would hold up a phone's screen for a few frames.
+  static const int _large = 64 * 1024;
+
   static Future<Uint8List> encrypt(
     List<int> plain,
     List<int> key, {
     required List<int> aad,
   }) async {
     _checkKey(key);
+    return plain.length < _large
+        ? _encrypt(plain, key, aad)
+        : Isolate.run(() => _encrypt(plain, key, aad));
+  }
+
+  static Future<Uint8List> _encrypt(
+    List<int> plain,
+    List<int> key,
+    List<int> aad,
+  ) async {
     final box = await _algorithm.encrypt(
       plain,
       secretKey: SecretKey(key),
@@ -66,6 +81,16 @@ class ContentCipher {
     if (sealed.length < overhead || sealed[0] != _format) {
       throw const CryptoFailure('Not an encrypted message');
     }
+    return sealed.length < _large
+        ? _decrypt(sealed, key, aad)
+        : Isolate.run(() => _decrypt(sealed, key, aad));
+  }
+
+  static Future<Uint8List> _decrypt(
+    List<int> sealed,
+    List<int> key,
+    List<int> aad,
+  ) async {
     try {
       final plain = await _algorithm.decrypt(
         SecretBox(
