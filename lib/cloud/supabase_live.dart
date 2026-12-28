@@ -87,12 +87,29 @@ class _SupabaseLiveChannel implements LiveChannel {
 
   final RealtimeChannel _channel;
   final String _deviceId;
-  final _messages = StreamController<LiveMessage>.broadcast();
+  late final _messages = StreamController<LiveMessage>.broadcast(
+    onListen: _passOnEarly,
+  );
+
+  /// What was heard before anyone listened, null once someone has. The
+  /// channel says who is on it while it is still being joined, before the
+  /// caller has it to listen to.
+  List<LiveMessage>? _early = [];
+
+  void _passOnEarly() {
+    final early = _early;
+    _early = null;
+    early?.forEach(_hear);
+  }
 
   /// Passes [message] on, unless this device left meanwhile: what was on
   /// its way then still arrives.
   void _hear(LiveMessage message) {
-    if (!_messages.isClosed) _messages.add(message);
+    if (_early case final early?) {
+      early.add(message);
+    } else if (!_messages.isClosed) {
+      _messages.add(message);
+    }
   }
 
   /// The batch a notice carries, or null when it has none or it is not one
