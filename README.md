@@ -5,7 +5,7 @@ device keys and approval, recovery codes, and the encrypted change log. The
 server only ever holds ciphertext and wrapped keys.
 
 It is the client. The server it talks to (the Supabase migrations and Edge
-Functions) is [anttila_supabase](https://github.com/justusanttila/anttila_supabase).
+Functions) is `anttila_supabase`, whose repository is private.
 
 ## What is here
 
